@@ -2093,6 +2093,22 @@ input:focus {
   margin-bottom: 2rem;
 }
 
+.alert-check-note,
+.alert-check-result {
+  margin: 0 0 0.75rem;
+  font-size: 0.85rem;
+  color: var(--ink-soft);
+}
+
+.alert-check-result {
+  margin: 0.6rem 0 0;
+  color: var(--sage);
+}
+
+.alert-check-result.failed {
+  color: var(--chili-dark);
+}
+
 .hist-section-title {
   font-family: 'IBM Plex Mono', monospace;
   font-size: 0.7rem;

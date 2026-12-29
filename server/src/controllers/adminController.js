@@ -7,6 +7,7 @@ const customerModel = require('../models/customerModel');
 const cashCountModel = require('../models/cashCountModel');
 const pool = require('../config/db');
 const { billTotal } = require('../utils/splitPayment');
+const { alerts } = require('../utils/alerts');
 const { staffOrder, kitchenTicket } = require('../utils/orderViews');
 const { buildKotPayload } = require('../printing/kotGenerator');
 const { buildReceiptPayload } = require('../printing/receiptGenerator');
@@ -526,6 +527,12 @@ async function completePrintJob(req, res) {
   res.json({ success: true });
 }
 
+async function sendTestAlert(req, res) {
+  const problem = await alerts.sendTest();
+  if (problem) return res.status(502).json({ success: false, error: problem });
+  res.json({ success: true });
+}
+
 module.exports = {
   getFullMenu,
   getOrderDetail,
@@ -552,4 +559,5 @@ module.exports = {
   markOrderReady,
   getPendingPrintJobs,
   completePrintJob,
+  sendTestAlert,
 };

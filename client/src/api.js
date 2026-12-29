@@ -57,6 +57,8 @@ export const api = {
       headers: authHeader(token),
       body: JSON.stringify(body),
     }),
+  sendTestAlert: (token) =>
+    request('/api/admin/alerts/test', { method: 'POST', headers: authHeader(token) }),
   settleGuest: (token, sessionId, customerId, payment) =>
     request(`/api/admin/sessions/${sessionId}/settle-guest`, {
       method: 'POST',

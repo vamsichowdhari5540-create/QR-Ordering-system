@@ -16,6 +16,14 @@ const MEANING = {
   'POST /api/auth/login': "Staff can't log in.",
 };
 
+const WRONG_TOKEN = "Telegram didn't accept the bot token. Check TELEGRAM_BOT_TOKEN in Render.";
+const TEST_PROBLEMS = {
+  'status 401': WRONG_TOKEN,
+  'status 404': WRONG_TOKEN,
+  'status 400': "Telegram couldn't find the chat. Check TELEGRAM_CHAT_ID in Render.",
+  'status 403': "The bot isn't allowed to message you. Open it in Telegram and press Start.",
+};
+
 function isDatabaseDown(err) {
   return (
     /^(ECONN|ETIMEDOUT|ENOTFOUND|EAI_AGAIN|EHOSTUNREACH|EPIPE|08|57P0|53300)/.test(err?.code || '') ||
@@ -104,7 +112,18 @@ function createAlerts({ token, chatId, windowMs = WINDOW_MS, retryMs = 2000 }) {
     await attempt(`🔴 ${SENDER}\nThe server stopped because of an error. Render should restart it.\n\n${detail}`);
   }
 
-  return { report, crashed };
+  // The owner's check that alerts arrive. Returns what to fix, or null if sent.
+  async function sendTest() {
+    if (!token || !chatId) {
+      return 'Alerts are off. Add TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID in Render.';
+    }
+    const problem = await attempt(`✅ ${SENDER}\nThis is a test. Problem alerts from the app will reach this chat.`);
+    if (!problem) return null;
+    console.error('Telegram test alert not delivered:', problem);
+    return TEST_PROBLEMS[problem] || "The app couldn't reach Telegram. Try again in a minute.";
+  }
+
+  return { report, crashed, sendTest };
 }
 
 // Node would stop the server after either of these anyway; this only sends a

@@ -229,6 +229,9 @@ router.post(
   adminController.correctPaymentMethod
 );
 
+// Lets the owner check that problem alerts reach their phone.
+router.post('/alerts/test', ownerOnly, adminController.sendTestAlert);
+
 // Consumed by the kitchen display screen (client /kitchen)
 router.get('/kitchen/orders', kitchenStaff, adminController.getKitchenQueue);
 router.post(

@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { api } from '../api.js';
 import Spinner from '../components/Spinner.jsx';
+import AlertCheck from '../components/AlertCheck.jsx';
 import CashCheck from '../components/CashCheck.jsx';
 import PaymentChoice, { NO_CHOICE, paidText, readChoice } from '../components/PaymentChoice.jsx';
 import { roleHome } from '../roleHome.js';
@@ -352,6 +353,8 @@ export default function AdminHistory() {
           </div>
         </>
       )}
+
+      <AlertCheck token={token} />
     </div>
   );
 }

@@ -31,6 +31,7 @@ const PERMISSIONS = {
   'POST /kitchen/orders/:orderId/ready': KITCHEN,
   'GET /menu': OWNER,
   'POST /cash-counts': OWNER,
+  'POST /alerts/test': OWNER,
   'POST /orders/:orderId/payment-method': OWNER,
   'POST /categories': OWNER,
   'PUT /categories/:categoryId': OWNER,

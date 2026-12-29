@@ -7,6 +7,7 @@ const { test, before, after, beforeEach } = require('node:test');
 const assert = require('node:assert/strict');
 const { spawnSync } = require('node:child_process');
 const path = require('node:path');
+const jwt = require('jsonwebtoken');
 
 // Stands in for Telegram; every other address is reached as normal.
 const realFetch = global.fetch;
@@ -81,7 +82,7 @@ test('repeats are counted and sent as one summary', async () => {
 });
 
 test('a database outage is one alert, whichever pages fail', async () => {
-  const alerts = alertsWith({ windowMs: 1000 });
+  const alerts = alertsWith(); // the usual window, so no summary lands in a later test
   const refused = Object.assign(new Error('connect'), { code: 'ECONNREFUSED' });
   alerts.report(refused, { action: 'GET /api/menu/full' });
   alerts.report(new Error('Connection terminated unexpectedly'), { action: 'POST /api/orders' });
@@ -121,4 +122,46 @@ test('a crash sends an alert, then still stops the server', () => {
   assert.match(run.stdout, /SENT .*stopped/s);
   assert.doesNotMatch(run.stdout, /STILL RUNNING|9876543210/);
   assert.match(run.stderr, /boom/, 'the full error stays in the logs');
+});
+
+async function sendTestAlert() {
+  const token = jwt.sign({ sub: 1, email: 'owner@example.test', role: 'OWNER' }, process.env.JWT_SECRET);
+  const res = await realFetch(`${base}/api/admin/alerts/test`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  return { status: res.status, body: await res.json() };
+}
+
+test('the owner can send a test alert, every time they ask', async () => {
+  for (let i = 0; i < 2; i += 1) {
+    const { status, body } = await sendTestAlert();
+    assert.equal(status, 200);
+    assert.equal(body.success, true);
+  }
+  assert.equal(sent.length, 2);
+  assert.equal(sent[0].chat_id, '42');
+  assert.match(sent[0].text, /test/i);
+});
+
+for (const [name, answer, expected] of [
+  ['a wrong token', async () => ({ ok: false, status: 401 }), /TELEGRAM_BOT_TOKEN/],
+  ['a badly pasted token', async () => ({ ok: false, status: 404 }), /TELEGRAM_BOT_TOKEN/],
+  ['a wrong chat', async () => ({ ok: false, status: 400 }), /TELEGRAM_CHAT_ID/],
+  ['a blocked bot', async () => ({ ok: false, status: 403 }), /Start/],
+  ['no connection', async () => { throw new TypeError('failed at bot123:secret-token'); }, /reach Telegram/],
+]) {
+  test(`a test alert that fails because of ${name} says what to fix`, async () => {
+    telegram = answer;
+    const { status, body } = await sendTestAlert();
+    assert.equal(status, 502);
+    assert.match(body.error, expected);
+    assert.doesNotMatch(body.error, /secret-token/);
+  });
+}
+
+test('a test alert without the settings says which are missing', async () => {
+  const problem = await createAlerts({ token: '', chatId: '1' }).sendTest();
+  assert.match(problem, /TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID/);
+  assert.equal(sent.length, 0);
 });
