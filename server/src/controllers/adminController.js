@@ -227,6 +227,19 @@ async function settleGuest(req, res) {
   });
 }
 
+// A table's session and orders, for the ledger panels. The per-order access
+// token is the customer's own credential, so staff responses leave it out.
+async function getSession(req, res) {
+  const session = await sessionModel.getSessionById(req.params.sessionId);
+  if (!session) return res.status(404).json({ success: false, error: 'Session not found' });
+  const orders = await sessionModel.getOrdersForSession(session.id);
+  res.json({
+    success: true,
+    session,
+    orders: orders.map(({ accessToken, ...order }) => order),
+  });
+}
+
 async function closeSession(req, res) {
   const { sessionId } = req.params;
   const { notes } = req.body;
@@ -436,6 +449,7 @@ module.exports = {
   printKot,
   printReceipt,
   setItemAvailability,
+  getSession,
   closeSession,
   settleGuest,
   acknowledgeCall,

@@ -6,26 +6,14 @@ const { callServerLimiter } = require('../middleware/rateLimit');
 
 const router = express.Router();
 
-router.get(
-  '/table/:tableId',
-  [param('tableId').isInt({ min: 1, max: 50 }).toInt()],
-  validate,
-  sessionController.getSessionForTable
-);
-
+// Public routes only. Reading a session exposes every guest's orders at the
+// table, so that lives behind staff login in adminRoutes.
 router.post(
   '/table/:tableId/call-server',
   callServerLimiter,
   [param('tableId').isInt({ min: 1, max: 50 }).toInt()],
   validate,
   sessionController.callServer
-);
-
-router.get(
-  '/:sessionId',
-  [param('sessionId').isString().trim().notEmpty()],
-  validate,
-  sessionController.getSession
 );
 
 module.exports = router;

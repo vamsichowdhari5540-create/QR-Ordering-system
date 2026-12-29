@@ -97,6 +97,14 @@ router.put(
   adminController.setItemAvailability
 );
 
+router.get(
+  '/sessions/:sessionId',
+  requireRole('OWNER', 'SERVER'),
+  [param('sessionId').isString().trim().notEmpty()],
+  validate,
+  adminController.getSession
+);
+
 router.post(
   '/sessions/:sessionId/close',
   requireRole('OWNER', 'SERVER'),

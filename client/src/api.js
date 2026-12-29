@@ -23,7 +23,8 @@ export const api = {
   // Staff ledger views — proven by the admin JWT instead, not the token above.
   getOrderDetail: (token, orderId) =>
     request(`/api/admin/orders/${orderId}`, { headers: authHeader(token) }),
-  getSession: (sessionId) => request(`/api/sessions/${sessionId}`),
+  getSession: (token, sessionId) =>
+    request(`/api/admin/sessions/${sessionId}`, { headers: authHeader(token) }),
   callServer: (tableId) => request(`/api/sessions/table/${tableId}/call-server`, { method: 'POST' }),
 
   adminLogin: (email, password) =>
