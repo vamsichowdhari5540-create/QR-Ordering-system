@@ -1,21 +1,25 @@
 const express = require('express');
 const { body, param, query } = require('express-validator');
 const adminController = require('../controllers/adminController');
-const { adminAuth, requireRole } = require('../middleware/auth');
+const { adminAuth, requireRole, FLOOR_ROLES } = require('../middleware/auth');
 const { validate } = require('../middleware/validate');
 
 const router = express.Router();
 router.use(adminAuth);
 
-// Owner-only from here down; the floor-server routes are marked individually below.
+// Every route below names who may use it. test/staff-permissions.test.js holds
+// the full list and fails if a route is added without one.
 const ownerOnly = requireRole('OWNER');
+const floorStaff = requireRole(...FLOOR_ROLES);
+const kitchenStaff = requireRole('OWNER', 'KITCHEN');
 
-router.get('/dashboard', adminController.getDashboard);
+router.get('/dashboard', floorStaff, adminController.getDashboard);
 router.get('/menu', ownerOnly, adminController.getFullMenu);
 
 // Order detail for the ledger panels — OWNER and SERVER both work the floor.
 router.get(
   '/orders/:orderId',
+  floorStaff,
   [param('orderId').isString().trim().notEmpty()],
   validate,
   adminController.getOrderDetail
@@ -99,7 +103,7 @@ router.put(
 
 router.get(
   '/sessions/:sessionId',
-  requireRole('OWNER', 'SERVER'),
+  floorStaff,
   [param('sessionId').isString().trim().notEmpty()],
   validate,
   adminController.getSession
@@ -107,7 +111,7 @@ router.get(
 
 router.post(
   '/sessions/:sessionId/close',
-  requireRole('OWNER', 'SERVER'),
+  floorStaff,
   [param('sessionId').isString().trim().notEmpty(), body('notes').optional().isString().isLength({ max: 1000 })],
   validate,
   adminController.closeSession
@@ -116,7 +120,7 @@ router.post(
 // Bills one guest at a shared table without closing it for whoever else is still seated there.
 router.post(
   '/sessions/:sessionId/settle-guest',
-  requireRole('OWNER', 'SERVER'),
+  floorStaff,
   [param('sessionId').isString().trim().notEmpty(), body('customerId').isInt({ min: 1 }).toInt()],
   validate,
   adminController.settleGuest
@@ -125,7 +129,7 @@ router.post(
 // Clears the blinking "call server" indicator once staff has seen it.
 router.post(
   '/sessions/:sessionId/acknowledge-call',
-  requireRole('OWNER', 'SERVER'),
+  floorStaff,
   [param('sessionId').isString().trim().notEmpty()],
   validate,
   adminController.acknowledgeCall
@@ -158,7 +162,7 @@ router.get(
 // Marking an order served is the floor server's job (owner can still do it).
 router.post(
   '/orders/:orderId/complete',
-  requireRole('OWNER', 'SERVER'),
+  floorStaff,
   [param('orderId').isString().trim().notEmpty()],
   validate,
   adminController.completeOrder
@@ -167,16 +171,17 @@ router.post(
 // Guest changed their mind before the food reached them.
 router.post(
   '/orders/:orderId/cancel',
-  requireRole('OWNER', 'SERVER'),
+  floorStaff,
   [param('orderId').isString().trim().notEmpty()],
   validate,
   adminController.cancelOrder
 );
 
 // Consumed by the kitchen display screen (client /kitchen)
-router.get('/kitchen/orders', adminController.getKitchenQueue);
+router.get('/kitchen/orders', kitchenStaff, adminController.getKitchenQueue);
 router.post(
   '/kitchen/orders/:orderId/ready',
+  kitchenStaff,
   [param('orderId').isString().trim().notEmpty()],
   validate,
   adminController.markOrderReady

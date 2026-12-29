@@ -1,5 +1,7 @@
 const jwt = require('jsonwebtoken');
 
+const FLOOR_ROLES = ['OWNER', 'SERVER'];
+
 function adminAuth(req, res, next) {
   const header = req.headers.authorization || '';
   const [scheme, token] = header.split(' ');
@@ -31,8 +33,11 @@ function requireRole(...roles) {
 }
 
 // Used by the /admin Socket.IO namespace handshake — same JWT, different transport.
+// Its events carry guest names and bill totals, so it is for floor staff only.
 function verifySocketToken(token) {
-  return jwt.verify(token, process.env.JWT_SECRET, { algorithms: ['HS256'] });
+  const payload = jwt.verify(token, process.env.JWT_SECRET, { algorithms: ['HS256'] });
+  if (!FLOOR_ROLES.includes(payload.role)) throw new Error('Not allowed for this role');
+  return payload;
 }
 
-module.exports = { adminAuth, requireRole, verifySocketToken };
+module.exports = { adminAuth, requireRole, verifySocketToken, FLOOR_ROLES };

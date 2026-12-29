@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { api } from '../api.js';
 import Spinner from '../components/Spinner.jsx';
+import { roleHome } from '../roleHome.js';
 import { useInstallPrompt } from '../useInstallPrompt.js';
 import { useBackGuard } from '../hooks/useBackGuard.js';
 
@@ -101,6 +102,11 @@ export default function Kitchen() {
   useEffect(() => {
     if (!token) {
       navigate('/admin');
+      return;
+    }
+    const role = localStorage.getItem('fp_admin_role');
+    if (role === 'SERVER') {
+      navigate(roleHome(role), { replace: true });
       return;
     }
     load();

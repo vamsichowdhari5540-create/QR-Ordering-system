@@ -1,5 +1,6 @@
 const { Server } = require('socket.io');
 const { verifySocketToken } = require('../middleware/auth');
+const { staffOrder } = require('../utils/orderViews');
 
 let ioInstance = null;
 let adminNamespace = null;
@@ -41,7 +42,7 @@ function initSockets(httpServer) {
 }
 
 function emitNewOrder(order) {
-  if (adminNamespace) adminNamespace.emit('order:new', order);
+  if (adminNamespace) adminNamespace.emit('order:new', staffOrder(order));
 }
 
 function emitOrderStatusChange(orderId, newStatus) {

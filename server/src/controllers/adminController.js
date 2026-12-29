@@ -5,6 +5,7 @@ const printJobModel = require('../models/printJobModel');
 const ledgerModel = require('../models/ledgerModel');
 const customerModel = require('../models/customerModel');
 const pool = require('../config/db');
+const { staffOrder, kitchenTicket } = require('../utils/orderViews');
 const { buildKotPayload } = require('../printing/kotGenerator');
 const { buildReceiptPayload } = require('../printing/receiptGenerator');
 const { buildFinalBillPayload } = require('../printing/finalBillGenerator');
@@ -30,7 +31,7 @@ async function getFullMenu(req, res) {
 async function getOrderDetail(req, res) {
   const order = await orderModel.getOrderById(req.params.orderId);
   if (!order) return res.status(404).json({ success: false, error: 'Order not found' });
-  res.json({ success: true, order });
+  res.json({ success: true, order: staffOrder(order) });
 }
 
 async function getDashboard(req, res) {
@@ -48,7 +49,7 @@ async function getDashboard(req, res) {
     role: req.admin.role,
     totalTables: Number(process.env.TOTAL_TABLES) || 15,
     activeSessions,
-    pendingOrders,
+    pendingOrders: pendingOrders.map(staffOrder),
     ...(isOwner ? { dayRevenue: daySummary.totalRevenue, dayStats: daySummary } : {}),
   });
 }
@@ -227,8 +228,7 @@ async function settleGuest(req, res) {
   });
 }
 
-// A table's session and orders, for the ledger panels. The per-order access
-// token is the customer's own credential, so staff responses leave it out.
+// A table's session and orders, for the ledger panels.
 async function getSession(req, res) {
   const session = await sessionModel.getSessionById(req.params.sessionId);
   if (!session) return res.status(404).json({ success: false, error: 'Session not found' });
@@ -236,7 +236,7 @@ async function getSession(req, res) {
   res.json({
     success: true,
     session,
-    orders: orders.map(({ accessToken, ...order }) => order),
+    orders: orders.map(staffOrder),
   });
 }
 
@@ -389,7 +389,7 @@ async function completeOrder(req, res) {
   const order = await orderModel.completeOrder(req.params.orderId);
   if (!order) return res.status(404).json({ success: false, error: 'Order not found' });
   emitOrderStatusChange(order.id, 'COMPLETED');
-  res.json({ success: true, order });
+  res.json({ success: true, order: staffOrder(order) });
 }
 
 const CANCEL_ERRORS = {
@@ -405,20 +405,20 @@ async function cancelOrder(req, res) {
     return res.status(status).json({ success: false, error: message });
   }
   emitOrderStatusChange(result.order.id, 'CANCELLED');
-  res.json({ success: true, order: result.order });
+  res.json({ success: true, order: staffOrder(result.order) });
 }
 
 // Consumed by the kitchen display screen (client /kitchen).
 async function getKitchenQueue(req, res) {
   const orders = await orderModel.getKitchenQueue();
-  res.json({ success: true, orders });
+  res.json({ success: true, orders: orders.map(kitchenTicket) });
 }
 
 async function markOrderReady(req, res) {
   const order = await orderModel.markReady(req.params.orderId);
   if (!order) return res.status(404).json({ success: false, error: 'Order not found' });
   emitOrderStatusChange(order.id, 'READY');
-  res.json({ success: true, order });
+  res.json({ success: true, order: kitchenTicket(order) });
 }
 
 // Consumed by the local print-agent (server/print-agent), not the browser dashboard.
