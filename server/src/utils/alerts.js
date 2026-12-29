@@ -1,0 +1,129 @@
+// Sends a Telegram message when the server itself fails, so someone notices
+// before a guest complains. Off unless both TELEGRAM_ settings are present.
+//
+// Error messages are never sent: Postgres puts the offending values in them,
+// which can be a guest's name or number. The full error stays in Render's logs.
+const path = require('node:path');
+
+const WINDOW_MS = 15 * 60 * 1000; // repeats within this time become one summary
+const SEND_TIMEOUT_MS = 5000;
+
+// What the common failures mean to the restaurant.
+const MEANING = {
+  'POST /api/orders': "A guest couldn't place an order.",
+  'GET /api/menu/full': "Guests can't see the menu.",
+  'POST /api/auth/login': "Staff can't log in.",
+};
+
+function isDatabaseDown(err) {
+  return (
+    /^(ECONN|ETIMEDOUT|ENOTFOUND|EAI_AGAIN|EHOSTUNREACH|EPIPE|08|57P0|53300)/.test(err?.code || '') ||
+    /^(Connection terminated|timeout exceeded when trying to connect|no answer in)/.test(err?.message || '')
+  );
+}
+
+// The first line of our own code in the stack, e.g. "orderModel.js:107".
+function placeInCode(err) {
+  const line = String(err?.stack || '')
+    .split('\n')
+    .find((l) => /[\\/]src[\\/]/.test(l) && !/node_modules|config[\\/]db\.js/.test(l));
+  const match = line?.match(/([^\\/()]+\.js):(\d+)/);
+  return match ? `${match[1]}:${match[2]}` : null;
+}
+
+function describe(err, action) {
+  if (isDatabaseDown(err)) {
+    return {
+      key: 'database',
+      title: "The app can't reach the database.",
+      detail: 'Ordering and billing may not work until it is back.',
+    };
+  }
+  const kind = [err?.name || 'Error', err?.code].filter(Boolean).join(' ');
+  const place = placeInCode(err);
+  return {
+    key: `${action} ${kind} ${place}`,
+    title: MEANING[action] || 'Something in the app failed.',
+    detail: `${action}\n${kind}${place ? ` at ${place}` : ''}`,
+  };
+}
+
+function createAlerts({ token, chatId, windowMs = WINDOW_MS, retryMs = 2000 }) {
+  const recent = new Map(); // key -> repeats since the last message
+
+  async function attempt(text) {
+    try {
+      const res = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ chat_id: chatId, text }),
+        signal: AbortSignal.timeout(SEND_TIMEOUT_MS),
+      });
+      return res.ok ? null : `status ${res.status}`;
+    } catch (err) {
+      return err.name; // the message could contain the token
+    }
+  }
+
+  async function send(text) {
+    if (!(await attempt(text))) return;
+    await new Promise((resolve) => setTimeout(resolve, retryMs));
+    const problem = await attempt(text);
+    if (problem) console.error('Telegram alert not delivered:', problem);
+  }
+
+  function startWindow(key, title) {
+    recent.set(key, 0);
+    setTimeout(() => {
+      const repeats = recent.get(key);
+      recent.delete(key);
+      if (repeats === 0) return;
+      startWindow(key, title);
+      const times = repeats === 1 ? 'once more' : `${repeats} more times`;
+      send(`⚠️ Food Politics\n${title}\nThis happened ${times} in the last ${Math.round(windowMs / 60000)} minutes.`);
+    }, windowMs).unref();
+  }
+
+  // Never throws, and callers needn't wait for it.
+  async function report(err, { action }) {
+    if (!token || !chatId) return;
+    const { key, title, detail } = describe(err, action);
+    if (recent.has(key)) {
+      recent.set(key, recent.get(key) + 1);
+      return;
+    }
+    startWindow(key, title);
+    await send(`🔴 Food Politics\n${title}\n\n${detail}\n\nThe full error is in Render's logs.`);
+  }
+
+  // A crash has to be sent before the process ends.
+  async function crashed(err) {
+    if (!token || !chatId) return;
+    const { detail } = describe(err, 'The server crashed');
+    await attempt(`🔴 Food Politics\nThe server stopped because of an error. Render should restart it.\n\n${detail}`);
+  }
+
+  return { report, crashed };
+}
+
+// Node would stop the server after either of these anyway; this only sends a
+// message first.
+function alertOnCrash(alerts) {
+  let stopping = false;
+  const stop = async (err) => {
+    console.error(err);
+    if (stopping) return;
+    stopping = true;
+    await alerts.crashed(err);
+    process.exit(1);
+  };
+  process.on('uncaughtException', stop);
+  process.on('unhandledRejection', stop);
+}
+
+const alerts = createAlerts({
+  token: process.env.TELEGRAM_BOT_TOKEN?.trim(),
+  chatId: process.env.TELEGRAM_CHAT_ID?.trim(),
+});
+
+module.exports = { alerts, createAlerts, alertOnCrash };

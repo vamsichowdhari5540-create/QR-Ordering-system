@@ -11,6 +11,7 @@ const orderRoutes = require('./routes/orderRoutes');
 const tableRoutes = require('./routes/tableRoutes');
 const adminRoutes = require('./routes/adminRoutes');
 const { databaseHealth } = require('./controllers/healthController');
+const { alerts } = require('./utils/alerts');
 
 const app = express();
 
@@ -55,9 +56,18 @@ app.use((req, res) => {
   res.status(404).json({ success: false, error: 'Not found' });
 });
 
+// "POST /api/orders/:id/cancel" — the route's pattern, never the real address,
+// which can contain ids or whatever a visitor typed.
+function actionName(req) {
+  const mount = req.originalUrl.match(/^\/api\/[a-z]+(?=[/?]|$)/)?.[0] || '';
+  const route = typeof req.route?.path === 'string' ? req.route.path : '';
+  return `${req.method} ${mount}${route === '/' ? '' : route}`;
+}
+
 // eslint-disable-next-line no-unused-vars
 app.use((err, req, res, next) => {
   console.error(err);
+  if (!(err.status < 500)) alerts.report(err, { action: actionName(req) });
   res.status(err.status || 500).json({ success: false, error: 'Internal server error' });
 });
 

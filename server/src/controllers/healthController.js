@@ -1,4 +1,5 @@
 const pool = require('../config/db');
+const { alerts } = require('../utils/alerts');
 
 const TIMEOUT_MS = 5000;
 let inFlight = null;
@@ -26,6 +27,7 @@ async function databaseHealth(req, res) {
     res.json({ success: true, database: 'ok' });
   } catch (err) {
     console.error('Database health check failed:', err.message);
+    alerts.report(err, { action: 'Database health check' });
     res.status(503).json({ success: false, database: 'unavailable' });
   } finally {
     clearTimeout(timer);
