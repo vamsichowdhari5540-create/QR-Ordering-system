@@ -15,16 +15,14 @@ const STAFF = {
 };
 
 pool.query = async (sql, params = {}) => {
-  if (/^\s*UPDATE/i.test(sql)) return [{ affectedRows: 1 }];
-  if (/FROM table_sessions/i.test(sql)) {
-    return [[{ id: 'sess_1_1', tableId: params.tableId, status: 'OPEN', idleMinutes: 1 }]];
-  }
   if (/FROM orders/i.test(sql)) return [[]];
   if (/FROM restaurant_tables/i.test(sql)) return [[{ id: 1 }]];
   if (/FROM admins/i.test(sql)) return [params.email === STAFF.email ? [STAFF] : []];
   throw new Error(`Unexpected query in test: ${sql}`);
 };
 
+// Calling the server is a transaction, covered in order-flow.test.js.
+require('../src/models/sessionModel').requestServerCall = async () => {};
 const app = require('../src/app');
 const TOKEN = 'x'.repeat(40);
 

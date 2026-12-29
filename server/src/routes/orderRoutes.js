@@ -12,6 +12,7 @@ router.post(
   orderCreateLimiter,
   [
     body('tableCode').isString().isLength({ min: 1, max: 64 }),
+    body('requestId').optional().isUUID(),
     body('customer.name').trim().isLength({ min: 1, max: 100 }),
     body('customer.mobile').matches(/^\+?[1-9]\d{7,14}$/),
     body('items').isArray({ min: 1, max: 50 }),

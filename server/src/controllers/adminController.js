@@ -385,9 +385,20 @@ async function getDailySummary(req, res) {
   res.json({ success: true, ...summary });
 }
 
+const MOVE_ERRORS = {
+  NOT_FOUND: [404, 'Order not found'],
+  CANCELLED: [409, 'That order was cancelled'],
+  ALREADY_SERVED: [409, 'That order has already been served'],
+};
+
+function refuseMove(res, error) {
+  const [status, message] = MOVE_ERRORS[error];
+  return res.status(status).json({ success: false, error: message });
+}
+
 async function completeOrder(req, res) {
-  const order = await orderModel.completeOrder(req.params.orderId);
-  if (!order) return res.status(404).json({ success: false, error: 'Order not found' });
+  const { order, error } = await orderModel.completeOrder(req.params.orderId);
+  if (error) return refuseMove(res, error);
   emitOrderStatusChange(order.id, 'COMPLETED');
   res.json({ success: true, order: staffOrder(order) });
 }
@@ -415,8 +426,8 @@ async function getKitchenQueue(req, res) {
 }
 
 async function markOrderReady(req, res) {
-  const order = await orderModel.markReady(req.params.orderId);
-  if (!order) return res.status(404).json({ success: false, error: 'Order not found' });
+  const { order, error } = await orderModel.markReady(req.params.orderId);
+  if (error) return refuseMove(res, error);
   emitOrderStatusChange(order.id, 'READY');
   res.json({ success: true, order: kitchenTicket(order) });
 }

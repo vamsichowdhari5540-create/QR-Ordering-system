@@ -131,6 +131,9 @@ CREATE TABLE IF NOT EXISTS table_sessions (
 -- exists, so this covers a table_sessions created before this column existed.
 ALTER TABLE table_sessions ADD COLUMN IF NOT EXISTS "callRequestedAt" TIMESTAMPTZ NULL;
 CREATE INDEX IF NOT EXISTS idx_sessions_table_status ON table_sessions ("tableId", status);
+-- A table has at most one open bill, even if two guests order at the same moment.
+CREATE UNIQUE INDEX IF NOT EXISTS uq_sessions_one_open_per_table
+  ON table_sessions ("tableId") WHERE status = 'OPEN';
 CREATE INDEX IF NOT EXISTS idx_sessions_opened_at ON table_sessions ("openedAt");
 DROP TRIGGER IF EXISTS trg_sessions_last_activity ON table_sessions;
 CREATE TRIGGER trg_sessions_last_activity BEFORE UPDATE ON table_sessions
@@ -177,9 +180,15 @@ CREATE TABLE IF NOT EXISTS orders (
   -- who guessed the ID. Order ids are sequential (ORD-DDMM-NNN) and meant to
   -- be — they're printed on receipts and read aloud at pickup — so they
   -- can't double as the secret the public status page relies on.
-  "accessToken" VARCHAR(64) NULL
+  "accessToken" VARCHAR(64) NULL,
+  -- Chosen by the customer's phone for each cart, so a repeated tap or a retry
+  -- on bad WiFi returns the first order instead of creating another.
+  "requestId" UUID NULL
 );
 ALTER TABLE orders ADD COLUMN IF NOT EXISTS "accessToken" VARCHAR(64) NULL;
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS "requestId" UUID NULL;
+CREATE UNIQUE INDEX IF NOT EXISTS uq_orders_request_id ON orders ("requestId");
+CREATE INDEX IF NOT EXISTS idx_orders_session ON orders ("sessionId");
 CREATE INDEX IF NOT EXISTS idx_orders_table_status ON orders ("tableId", status);
 CREATE INDEX IF NOT EXISTS idx_orders_created_at ON orders ("createdAt");
 

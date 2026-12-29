@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { api } from '../api.js';
 import Spinner from '../components/Spinner.jsx';
@@ -6,6 +6,15 @@ import { rememberTable } from '../tableLink.js';
 
 function money(n) {
   return `₹${Number(n).toFixed(0)}`;
+}
+
+// A random UUID. crypto.randomUUID is missing on older phones, so build it by hand.
+function newRequestId() {
+  const b = crypto.getRandomValues(new Uint8Array(16));
+  b[6] = (b[6] & 0x0f) | 0x40;
+  b[8] = (b[8] & 0x3f) | 0x80;
+  const hex = Array.from(b, (n) => n.toString(16).padStart(2, '0')).join('');
+  return hex.replace(/^(.{8})(.{4})(.{4})(.{4})(.{12})$/, '$1-$2-$3-$4-$5');
 }
 
 function ItemConfigSheet({ item, onClose, onAdd }) {
@@ -127,10 +136,11 @@ function ItemConfigSheet({ item, onClose, onAdd }) {
   );
 }
 
-function CartSheet({ cart, setCart, tableId, tableCode, onClose, onOrderPlaced }) {
+function CartSheet({ cart, setCart, tableId, tableCode, requestId, onClose, onOrderPlaced }) {
   const [name, setName] = useState('');
   const [mobile, setMobile] = useState('');
   const [placing, setPlacing] = useState(false);
+  const placingRef = useRef(false); // blocks a second tap before the button redraws
   const [error, setError] = useState('');
 
   const subtotal = cart.reduce((sum, l) => sum + l.unitPrice * l.quantity, 0);
@@ -147,6 +157,7 @@ function CartSheet({ cart, setCart, tableId, tableCode, onClose, onOrderPlaced }
   }
 
   async function placeOrder() {
+    if (placingRef.current) return;
     setError('');
     if (!name.trim() || !/^\+?[1-9]\d{7,14}$/.test(mobile.trim())) {
       setError('Enter your name and a valid mobile number.');
@@ -156,10 +167,12 @@ function CartSheet({ cart, setCart, tableId, tableCode, onClose, onOrderPlaced }
       setError('Your cart is empty.');
       return;
     }
+    placingRef.current = true;
     setPlacing(true);
     try {
       const body = {
         tableCode,
+        requestId,
         customer: { name: name.trim(), mobile: mobile.trim() },
         items: cart.map((l) => ({
           itemId: l.itemId,
@@ -174,6 +187,7 @@ function CartSheet({ cart, setCart, tableId, tableCode, onClose, onOrderPlaced }
     } catch (e) {
       setError(e.message);
     } finally {
+      placingRef.current = false;
       setPlacing(false);
     }
   }
@@ -261,6 +275,12 @@ export default function Menu() {
   const [configItem, setConfigItem] = useState(null);
   const [cartOpen, setCartOpen] = useState(false);
   const [cart, setCart] = useState([]);
+  // One id per version of the cart. If the WiFi drops after "Place order" and the
+  // guest tries again, the server sees the same id and doesn't order twice.
+  const requestIdRef = useRef({ cart: null, id: null });
+  if (requestIdRef.current.cart !== cart) {
+    requestIdRef.current = { cart, id: newRequestId() };
+  }
   const [search, setSearch] = useState('');
   const [callState, setCallState] = useState('idle'); // idle | calling | called
   const [cooldown, setCooldown] = useState(0);
@@ -494,6 +514,7 @@ export default function Menu() {
           setCart={setCart}
           tableId={tableId}
           tableCode={tableCode}
+          requestId={requestIdRef.current.id}
           onClose={() => setCartOpen(false)}
           onOrderPlaced={(orderId, accessToken) =>
             navigate(`/order/${orderId}?t=${encodeURIComponent(accessToken)}`)

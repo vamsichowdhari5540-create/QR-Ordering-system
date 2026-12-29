@@ -2,11 +2,11 @@ const orderModel = require('../models/orderModel');
 const { emitNewOrder } = require('../sockets');
 
 async function createOrder(req, res) {
-  const { customer, items } = req.body;
+  const { customer, items, requestId } = req.body;
   const tableId = req.table.id;
 
   try {
-    const order = await orderModel.createOrder({ tableId, customer, items });
+    const order = await orderModel.createOrder({ tableId, customer, items, requestId });
     emitNewOrder(order);
     res.status(201).json({ success: true, order });
   } catch (err) {

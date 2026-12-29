@@ -6,6 +6,7 @@ const { test, before, after, beforeEach } = require('node:test');
 const assert = require('node:assert/strict');
 const pool = require('../src/config/db');
 const orderModel = require('../src/models/orderModel');
+const sessionModel = require('../src/models/sessionModel');
 
 const CODE = '0f8fad5bd9cb469fa16570867728950e';
 let calledTables;
@@ -13,14 +14,13 @@ let orderedTables;
 
 pool.query = async (sql, params = {}) => {
   if (/FROM restaurant_tables/i.test(sql)) return [params.code === CODE ? [{ id: 5 }] : []];
-  if (/^\s*UPDATE table_sessions SET callRequestedAt/i.test(sql)) return [{ affectedRows: 1 }];
-  if (/FROM table_sessions/i.test(sql)) {
-    if (params.tableId) calledTables.push(params.tableId);
-    return [[{ id: 'sess_1_5', tableId: 5, status: 'OPEN', idleMinutes: 1 }]];
-  }
   throw new Error(`Unexpected query in test: ${sql}`);
 };
-// Placing the order is a transaction covered elsewhere; here only the table matters.
+// Both actions are transactions, covered in order-flow.test.js; here only the
+// table they are given matters.
+sessionModel.requestServerCall = async (tableId) => {
+  calledTables.push(tableId);
+};
 orderModel.createOrder = async ({ tableId }) => {
   orderedTables.push(tableId);
   return { id: 'ORD-1', tableId };

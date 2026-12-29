@@ -47,6 +47,7 @@ const QUOTED_IDENTIFIERS = [
   'selectedModifiers', 'specialNotes', 'itemPrice', 'itemTotal', 'totalRevenue',
   'totalRefunds', 'dateKey', 'errorMessage', 'printedAt', 'itemName', 'activeCount',
   'sessionStatus', 'idleMinutes', 'callRequestedAt', 'accessToken',
+  'requestId',
 ];
 const IDENTIFIER_RE = new RegExp(`\\b(${QUOTED_IDENTIFIERS.join('|')})\\b`, 'g');
 

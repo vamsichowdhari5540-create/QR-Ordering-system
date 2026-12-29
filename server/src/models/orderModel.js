@@ -58,7 +58,13 @@ async function priceCartItems(conn, cartItems) {
   return { priced, subtotal };
 }
 
-async function createOrder({ tableId, customer, items }) {
+async function findOrderIdByRequest(requestId, conn) {
+  if (!requestId) return null;
+  const [rows] = await conn.query('SELECT id FROM orders WHERE requestId = :requestId', { requestId });
+  return rows[0]?.id || null;
+}
+
+async function createOrder({ tableId, customer, items, requestId = null }) {
   if (!Array.isArray(items) || items.length === 0) {
     throw new OrderValidationError('Cart is empty');
   }
@@ -67,7 +73,20 @@ async function createOrder({ tableId, customer, items }) {
   try {
     await conn.beginTransaction();
 
-    const session = await sessionModel.getOrCreateSessionForTable(tableId);
+    // Looked up before the table is touched, so that a late retry can't reopen a
+    // closed table, and again once the lock is held, in case the first tap was
+    // still being saved.
+    let existingId = await findOrderIdByRequest(requestId, conn);
+    let session = null;
+    if (!existingId) {
+      session = await sessionModel.lockOrOpenSessionForTable(tableId, conn);
+      existingId = await findOrderIdByRequest(requestId, conn);
+    }
+    if (existingId) {
+      await conn.rollback();
+      return getOrderById(existingId);
+    }
+
     const { priced, subtotal } = await priceCartItems(conn, items);
     const { cgstAmount, sgstAmount, taxTotal, grandTotal } = calculateGst(subtotal);
 
@@ -83,10 +102,10 @@ async function createOrder({ tableId, customer, items }) {
     await conn.query(
       `INSERT INTO orders
         (id, sessionId, tableId, customerId, customerName, status,
-         subtotal, cgstAmount, sgstAmount, taxTotal, grandTotal, accessToken)
+         subtotal, cgstAmount, sgstAmount, taxTotal, grandTotal, accessToken, requestId)
        VALUES
         (:orderId, :sessionId, :tableId, :customerId, :customerName, 'CONFIRMED',
-         :subtotal, :cgstAmount, :sgstAmount, :taxTotal, :grandTotal, :accessToken)`,
+         :subtotal, :cgstAmount, :sgstAmount, :taxTotal, :grandTotal, :accessToken, :requestId)`,
       {
         orderId,
         sessionId: session.id,
@@ -99,6 +118,7 @@ async function createOrder({ tableId, customer, items }) {
         taxTotal,
         grandTotal,
         accessToken,
+        requestId,
       }
     );
 
@@ -174,12 +194,29 @@ async function markReceiptPrinted(orderId) {
   await pool.query('UPDATE orders SET receiptPrintedAt = NOW() WHERE id = :orderId', { orderId });
 }
 
-async function completeOrder(orderId) {
-  await pool.query(
-    `UPDATE orders SET status = 'COMPLETED', completedAt = NOW() WHERE id = :orderId`,
-    { orderId }
+// Moves an order forward only from the states that allow it, in one statement,
+// so a tap on an out-of-date screen can't revive a cancelled order. Repeating a
+// tap that already worked is not an error.
+async function moveOrder(orderId, { to, from, stamp = '' }) {
+  const [result] = await pool.query(
+    `UPDATE orders SET status = :to${stamp} WHERE id = :orderId AND status IN (:from)`,
+    { orderId, to, from }
   );
-  return getOrderById(orderId);
+  const order = await getOrderById(orderId);
+  if (!order) return { error: 'NOT_FOUND' };
+  if (result.affectedRows === 0 && order.status !== to) {
+    return { error: order.status === 'CANCELLED' ? 'CANCELLED' : 'ALREADY_SERVED' };
+  }
+  return { order };
+}
+
+// READY is normally first, but the owner may hand food over without waiting for it.
+function completeOrder(orderId) {
+  return moveOrder(orderId, {
+    to: 'COMPLETED',
+    from: ['CONFIRMED', 'READY'],
+    stamp: ', completedAt = NOW()',
+  });
 }
 
 // Guest changed their mind. Voids the order and unwinds its value from the running
@@ -240,9 +277,8 @@ async function cancelOrder(orderId) {
 }
 
 // Kitchen has finished cooking — order is ready to be picked up/served.
-async function markReady(orderId) {
-  await pool.query(`UPDATE orders SET status = 'READY' WHERE id = :orderId`, { orderId });
-  return getOrderById(orderId);
+function markReady(orderId) {
+  return moveOrder(orderId, { to: 'READY', from: ['CONFIRMED'] });
 }
 
 async function getPendingOrders() {

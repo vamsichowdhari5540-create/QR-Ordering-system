@@ -3,41 +3,50 @@ const { newSessionId } = require('../utils/ids');
 
 const IDLE_TIMEOUT_MINUTES = 90;
 
-async function getOpenSessionForTable(tableId) {
-  const [rows] = await pool.query(
-    `SELECT *, EXTRACT(EPOCH FROM (NOW() - lastActivityAt)) / 60 AS idleMinutes
-     FROM table_sessions WHERE tableId = :tableId AND status = 'OPEN'
-     ORDER BY openedAt DESC LIMIT 1`,
+async function getOpenSessionForTable(tableId, conn = pool) {
+  const [rows] = await conn.query(
+    `SELECT * FROM table_sessions WHERE tableId = :tableId AND status = 'OPEN'`,
     { tableId }
   );
-  const session = rows[0];
-  if (!session) return null;
-
-  // Measured by the database against its own clock — comparing a DB
-  // timestamp to the app server's Date.now() silently breaks whenever the
-  // two machines' timezones disagree.
-  const { idleMinutes } = session;
-  if (idleMinutes > IDLE_TIMEOUT_MINUTES) {
-    await pool.query(
-      `UPDATE table_sessions SET status = 'CLOSED', closedAt = NOW() WHERE id = :id`,
-      { id: session.id }
-    );
-    return null;
-  }
-  return session;
+  return rows[0] || null;
 }
 
-async function getOrCreateSessionForTable(tableId) {
-  const existing = await getOpenSessionForTable(tableId);
-  if (existing) return existing;
-
-  const id = newSessionId(tableId);
-  await pool.query(
-    `INSERT INTO table_sessions (id, tableId, status) VALUES (:id, :tableId, 'OPEN')`,
-    { id, tableId }
+// Frees a table that was left idle, but never one that still owes money: that
+// stays open until staff settle it. Idle time is measured by the database's own
+// clock, so a disagreement with the app server's clock can't matter.
+async function closeIfAbandoned(tableId, conn) {
+  await conn.query(
+    `UPDATE table_sessions SET status = 'CLOSED', closedAt = NOW()
+     WHERE tableId = :tableId AND status = 'OPEN'
+       AND lastActivityAt < NOW() - make_interval(mins => :minutes::int)
+       AND NOT EXISTS (
+         SELECT 1 FROM orders
+         WHERE orders.sessionId = table_sessions.id
+           AND orders.status <> 'CANCELLED' AND orders.paidAt IS NULL
+       )`,
+    { tableId, minutes: IDLE_TIMEOUT_MINUTES }
   );
-  const [rows] = await pool.query('SELECT * FROM table_sessions WHERE id = :id', { id });
-  return rows[0];
+}
+
+// The table's open session, created if there isn't one, and locked until the
+// caller's transaction ends. Settling and closing take the same lock, so an
+// order can't land on a table at the moment its bill is being closed.
+async function lockOrOpenSessionForTable(tableId, conn) {
+  await closeIfAbandoned(tableId, conn);
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    await conn.query(
+      `INSERT INTO table_sessions (id, tableId, status) VALUES (:id, :tableId, 'OPEN')
+       ON CONFLICT (tableId) WHERE status = 'OPEN' DO NOTHING`,
+      { id: newSessionId(tableId), tableId }
+    );
+    const [rows] = await conn.query(
+      `SELECT * FROM table_sessions WHERE tableId = :tableId AND status = 'OPEN' FOR UPDATE`,
+      { tableId }
+    );
+    // Empty only if staff closed it while this was waiting for the lock.
+    if (rows[0]) return rows[0];
+  }
+  throw new Error(`Could not open a session for table ${tableId}`);
 }
 
 async function getSessionById(sessionId, conn = pool) {
@@ -100,11 +109,20 @@ async function getActiveSessions() {
 // lazy session-creation the first order would, so calling before ordering
 // still shows the table as occupied on the floor.
 async function requestServerCall(tableId) {
-  const session = await getOrCreateSessionForTable(tableId);
-  await pool.query('UPDATE table_sessions SET callRequestedAt = NOW() WHERE id = :id', {
-    id: session.id,
-  });
-  return getSessionById(session.id);
+  const conn = await pool.getConnection();
+  try {
+    await conn.beginTransaction();
+    const session = await lockOrOpenSessionForTable(tableId, conn);
+    await conn.query('UPDATE table_sessions SET callRequestedAt = NOW() WHERE id = :id', {
+      id: session.id,
+    });
+    await conn.commit();
+  } catch (err) {
+    await conn.rollback();
+    throw err;
+  } finally {
+    conn.release();
+  }
 }
 
 async function acknowledgeServerCall(sessionId) {
@@ -116,7 +134,7 @@ async function acknowledgeServerCall(sessionId) {
 
 module.exports = {
   getOpenSessionForTable,
-  getOrCreateSessionForTable,
+  lockOrOpenSessionForTable,
   getSessionById,
   touchSession,
   addToSessionTotals,
