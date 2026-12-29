@@ -1,6 +1,7 @@
-# Food Politics — Server
+# Yem Kavali — Server
 
-Express + Postgres (Supabase) backend for Vijay's FOOD POLITICS QR ordering system.
+Express + Postgres (Supabase) backend for the Yem Kavali QR ordering system.
+The app's name and the restaurant's details are in `src/config/restaurant.js`.
 
 ## Setup
 

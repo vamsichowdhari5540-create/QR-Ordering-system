@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { APP_NAME } from '../brand.js';
 import { useNavigate } from 'react-router-dom';
 import { api } from '../api.js';
 import { roleHome } from '../roleHome.js';
@@ -31,14 +32,14 @@ export default function AdminLogin() {
   return (
     <div className="admin-login">
       <h1>Staff login</h1>
-      <p>Vijay's Food Politics — owner &amp; floor servers</p>
+      <p>{APP_NAME} — owner &amp; floor servers</p>
 
       {error && <div className="error-banner">{error}</div>}
 
       <form onSubmit={submit}>
         <div className="field-group">
           <span className="label">Email</span>
-          <input type="text" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="owner@foodpolitics.local" />
+          <input type="text" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com" />
         </div>
         <div className="field-group">
           <span className="label">Password</span>

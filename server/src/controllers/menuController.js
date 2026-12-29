@@ -1,4 +1,5 @@
 const menuModel = require('../models/menuModel');
+const { restaurant } = require('../config/restaurant');
 
 async function getCategories(req, res) {
   const categories = await menuModel.getCategories();
@@ -19,7 +20,7 @@ async function getItems(req, res) {
 // categories and lets tab switching happen client-side with no extra fetch.
 async function getFullMenu(req, res) {
   const categories = await menuModel.getFullMenuForCustomer();
-  res.json({ success: true, categories });
+  res.json({ success: true, restaurant: { name: restaurant.name }, categories });
 }
 
 module.exports = { getCategories, getItems, getFullMenu };

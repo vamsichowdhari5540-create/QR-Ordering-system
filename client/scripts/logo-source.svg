@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- The waiter's question, "Yem kavali?": a speech bubble with a covered dish. -->
+  <rect width="512" height="512" fill="#c1440e"/>
+  <path fill="#fff" d="M156 104h200a60 60 0 0 1 60 60v148a60 60 0 0 1-60 60H262l-74 62a9 9 0 0 1-15-7v-55h-17a60 60 0 0 1-60-60V164a60 60 0 0 1 60-60z"/>
+  <circle cx="256" cy="163" r="14" fill="#1f241f"/>
+  <path fill="#1f241f" d="M152 280a104 104 0 0 1 208 0z"/>
+  <rect x="136" y="296" width="240" height="22" rx="11" fill="#1f241f"/>
+  <path fill="none" stroke="#fff" stroke-width="11" stroke-linecap="round" d="M184 256a74 74 0 0 1 42-46"/>
+</svg>

@@ -1,4 +1,4 @@
--- Vijay's FOOD POLITICS — QR Ordering System
+-- Yem Kavali — QR Ordering System
 -- Postgres schema (Supabase). Ported from the original MySQL schema:
 -- PIN auth -> admins table (JWT), plaintext mobile -> mobileIndex/
 -- mobileEncrypted, print_jobs queue for the local print-agent.

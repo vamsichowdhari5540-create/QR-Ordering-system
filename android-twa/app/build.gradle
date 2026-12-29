@@ -24,8 +24,8 @@ def twaManifest = [
     applicationId: 'com.foodpolitics.staff',
     hostName: 'qr-ordering-system-psi.vercel.app', // The domain being opened in the TWA.
     launchUrl: '/admin', // The start path for the TWA. Must be relative to the domain.
-    name: 'Vijay\\\'s Food Politics — Staff', // The application name.
-    launcherName: 'FP Staff', // The name shown on the Android Launcher.
+    name: 'Yem Kavali — Staff', // The application name.
+    launcherName: 'Yem Kavali', // The name shown on the Android Launcher.
     themeColor: '#1F241F', // The color used for the status bar.
     themeColorDark: '#1F241F', // The color used for the dark status bar.
     navigationColor: '#1F241F', // The color used for the navigation bar.

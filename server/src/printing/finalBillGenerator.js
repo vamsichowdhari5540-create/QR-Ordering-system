@@ -1,12 +1,13 @@
 const { center, rightAlign, line, money } = require('./receiptGenerator');
+const { restaurant } = require('../config/restaurant');
 
 // Consolidates every order placed under one table session (a customer can order
 // multiple rounds before paying) into a single printable bill.
 function renderFinalBill(session, orders, customerMobile) {
   const rows = [];
-  rows.push(center("VIJAY'S FOOD POLITICS"));
-  rows.push(center('Thummalapenta Rd, Kavali, AP'));
-  rows.push(center(`GSTIN: ${process.env.GSTIN || 'N/A'}`));
+  rows.push(center(restaurant.name.toUpperCase()));
+  rows.push(center(restaurant.address));
+  rows.push(center(`GSTIN: ${restaurant.gstin}`));
   rows.push('');
   rows.push(center('FINAL BILL'));
   rows.push(`TABLE: ${session.tableId}`);

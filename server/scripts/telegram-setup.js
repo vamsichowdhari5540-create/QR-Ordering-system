@@ -50,7 +50,7 @@ async function main() {
   for (const [id, name] of chats) console.log(`  ${id}   (${name})`);
   if (chats.size === 1) {
     const [id] = chats.keys();
-    await telegram(token, 'sendMessage', { chat_id: id, text: '✅ Food Politics: this chat can receive error alerts.' });
+    await telegram(token, 'sendMessage', { chat_id: id, text: '✅ Yem Kavali: this chat can receive error alerts.' });
     console.log('\nA test message was sent. Check your phone.');
   } else {
     console.log('\nMore than one chat found. Use only your own, because alerts go to whichever you choose.');

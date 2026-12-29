@@ -13,9 +13,9 @@ export default defineConfig({
       registerType: 'autoUpdate',
       devOptions: { enabled: true, type: 'module' },
       manifest: {
-        name: "Vijay's Food Politics — Staff",
-        short_name: 'FP Staff',
-        description: 'Owner, floor server and kitchen tools for Vijay\'s Food Politics.',
+        name: 'Yem Kavali — Staff',
+        short_name: 'Yem Kavali',
+        description: 'Owner, floor server and kitchen tools.',
         start_url: '/admin',
         scope: '/',
         display: 'standalone',

@@ -15,7 +15,7 @@ let visitor = 0;
 before(async () => {
   await applySchema();
   await lite.query('INSERT INTO restaurant_tables (id, code) VALUES ($1, $2)', [TABLE, CODE]);
-  for (const [role, name] of [['OWNER', 'Vijay'], ['SERVER', 'Ravi']]) {
+  for (const [role, name] of [['OWNER', 'Asha'], ['SERVER', 'Ravi']]) {
     const { rows } = await lite.query(
       'INSERT INTO admins (email, "passwordHash", name, role) VALUES ($1, $2, $3, $4) RETURNING id',
       [`${role}@example.test`, 'x', name, role]
@@ -151,7 +151,7 @@ test('the owner can correct the method for a whole bill, and it is recorded', as
   }
   assert.equal((await row(other)).paymentMethod, 'CASH');
   const orders = (await history()).visits.flatMap((v) => v.orders);
-  assert.equal(orders.find((o) => o.id === first.id).correctedByName, 'Vijay');
+  assert.equal(orders.find((o) => o.id === first.id).correctedByName, 'Asha');
 });
 
 test('correcting to the same method records nothing', async () => {

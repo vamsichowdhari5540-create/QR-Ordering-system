@@ -1,3 +1,5 @@
+const { restaurant } = require('../config/restaurant');
+
 const WIDTH = 40;
 
 function center(text) {
@@ -20,9 +22,9 @@ function money(n) {
 
 function renderReceipt(order, customerMobile) {
   const rows = [];
-  rows.push(center("VIJAY'S FOOD POLITICS"));
-  rows.push(center('Thummalapenta Rd, Kavali, AP'));
-  rows.push(center(`GSTIN: ${process.env.GSTIN || 'N/A'}`));
+  rows.push(center(restaurant.name.toUpperCase()));
+  rows.push(center(restaurant.address));
+  rows.push(center(`GSTIN: ${restaurant.gstin}`));
   rows.push('');
   rows.push(`ORDER ID: ${order.id}`);
   rows.push(`TABLE: ${order.tableId}`);

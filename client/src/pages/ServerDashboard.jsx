@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { APP_NAME } from '../brand.js';
 import { useNavigate } from 'react-router-dom';
 import { api } from '../api.js';
 import Spinner from '../components/Spinner.jsx';
@@ -417,7 +418,7 @@ export default function ServerDashboard() {
     <div className="admin-shell wide">
       <div className="admin-topbar">
         <div className="admin-brand-group">
-          <h1>Vijay's Food Politics — Floor</h1>
+          <h1>{APP_NAME} — Floor</h1>
           <span className="live-pill">Live</span>
         </div>
         <div className="admin-topbar-right">

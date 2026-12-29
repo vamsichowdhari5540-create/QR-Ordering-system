@@ -1,5 +1,6 @@
 const http = require('http');
 const app = require('./app');
+const { APP_NAME } = require('./config/restaurant');
 const { initSockets } = require('./sockets');
 const { alerts, alertOnCrash } = require('./utils/alerts');
 
@@ -28,5 +29,5 @@ const httpServer = http.createServer(app);
 initSockets(httpServer);
 
 httpServer.listen(port, () => {
-  console.log(`Food Politics server listening on port ${port}`);
+  console.log(`${APP_NAME} server listening on port ${port}`);
 });

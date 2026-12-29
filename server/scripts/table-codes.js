@@ -11,6 +11,9 @@ const fs = require('fs');
 const path = require('path');
 const QRCode = require('qrcode');
 const pool = require('../src/config/db');
+const { APP_NAME, restaurant } = require('../src/config/restaurant');
+
+const escapeHtml = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;');
 
 const LIVE = (process.env.DB_NAME?.trim() || 'postgres') === 'postgres';
 const BASE_URL =
@@ -70,7 +73,7 @@ async function main() {
 <html>
 <head>
 <meta charset="utf-8">
-<title>Vijay's Food Politics — Table QR Codes</title>
+<title>${escapeHtml(restaurant.name)} — Table QR Codes</title>
 <style>
   @page { size: A4; margin: 10mm; }
   body { font-family: 'Segoe UI', Arial, sans-serif; margin: 0; background: #fff; }
@@ -95,8 +98,8 @@ async function main() {
 </head>
 <body>
   <div class="brand">
-    <h1>Vijay's Food Politics</h1>
-    <p>Scan to view the menu &amp; order — one code per table</p>
+    <h1>${escapeHtml(restaurant.name)}</h1>
+    <p>Scan to view the menu &amp; order — one code per table</p>${restaurant.name === APP_NAME ? '' : `\n    <p>Powered by ${APP_NAME}</p>`}
   </div>
   <div class="grid">
     ${cards

@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { APP_NAME } from '../brand.js';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { api } from '../api.js';
 import Spinner from '../components/Spinner.jsx';
@@ -139,7 +140,7 @@ export default function Kitchen() {
   return (
     <div className="kt-shell">
       <div className="kt-header">
-        <div className="kt-brand">Vijay's Food Politics — Kitchen</div>
+        <div className="kt-brand">{APP_NAME} — Kitchen</div>
         <div className="kt-header-right">
           <div className="kt-count">
             {orders ? `${orders.length} order${orders.length === 1 ? '' : 's'} to prepare` : ''}

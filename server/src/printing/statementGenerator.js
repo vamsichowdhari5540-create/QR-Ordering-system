@@ -1,4 +1,5 @@
 const path = require('path');
+const { restaurant } = require('../config/restaurant');
 const PDFDocument = require('pdfkit');
 
 // PDFKit's built-in fonts are WinAnsi-encoded and have no glyph for U+20B9 (₹).
@@ -97,7 +98,7 @@ function drawTableHeader(doc, x, y) {
  * with a running balance, voided orders shown but not counted.
  * Returns a PDFDocument the caller pipes to the response.
  */
-function buildDayStatement({ date, summary, orders, cashCheck, restaurantName = "Vijay's FOOD POLITICS" }) {
+function buildDayStatement({ date, summary, orders, cashCheck, restaurantName = restaurant.name }) {
   const doc = new PDFDocument({ size: 'A4', margin: 40, bufferPages: true });
   doc.registerFont(FONT, FONT_FILES[FONT]);
   doc.registerFont(FONT_BOLD, FONT_FILES[FONT_BOLD]);

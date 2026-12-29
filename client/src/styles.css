@@ -352,11 +352,20 @@ code,
   text-align: center;
 }
 
+.powered-by {
+  margin: 0 0 1rem;
+  text-align: center;
+  font-size: 0.75rem;
+  color: #6b7168;
+}
+
 /* ---------- cart bar ---------- */
 
 .cart-bar {
   position: sticky;
   bottom: 0;
+  width: 100%;
+  box-sizing: border-box;
   max-width: 30rem;
   margin: 0 auto;
   background: var(--ink);

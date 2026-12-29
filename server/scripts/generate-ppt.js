@@ -14,7 +14,7 @@ const WHITE = 'FFFFFF';
 const pptx = new PptxGenJS();
 pptx.layout = 'LAYOUT_16x9';
 pptx.author = 'Vamsi Chowdhari';
-pptx.title = "Vijay's Food Politics — QR Ordering System";
+pptx.title = "Yem Kavali — QR Ordering System";
 
 // ---------- helpers ----------
 
@@ -91,7 +91,7 @@ function arrows(s, count, y) {
 {
   const s = pptx.addSlide();
   s.background = { color: INK };
-  s.addText("Vijay's Food Politics", {
+  s.addText("Yem Kavali", {
     x: 0.8, y: 1.75, w: 8.4, h: 0.8,
     fontSize: 44, bold: true, color: WHITE, fontFace: 'Segoe UI',
   });
@@ -448,7 +448,7 @@ function arrows(s, count, y) {
 
 // pptxgenjs resolves fileName against the current working directory, so this
 // is written relative to the repo root rather than passed as an absolute path.
-const out = path.join('..', 'Food-Politics-Presentation.pptx');
+const out = path.join('..', 'Yem-Kavali-Presentation.pptx');
 pptx.writeFile({ fileName: out }).then(() => {
   console.log('Presentation written:', path.resolve(out));
 });

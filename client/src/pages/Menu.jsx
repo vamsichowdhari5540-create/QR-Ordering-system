@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { APP_NAME } from '../brand.js';
 import { useNavigate, useParams } from 'react-router-dom';
 import { api } from '../api.js';
 import Spinner from '../components/Spinner.jsx';
@@ -268,6 +269,7 @@ export default function Menu() {
   const { tableCode } = useParams();
   const navigate = useNavigate();
   const [tableId, setTableId] = useState(null);
+  const [restaurantName, setRestaurantName] = useState('');
   const [categories, setCategories] = useState([]);
   const [activeCategory, setActiveCategory] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -290,10 +292,11 @@ export default function Menu() {
   // trip per tab) and search can look across every category at once.
   useEffect(() => {
     Promise.all([api.getTable(tableCode), api.getCustomerMenu()])
-      .then(([{ table }, { categories }]) => {
+      .then(([{ table }, { restaurant, categories }]) => {
         rememberTable(tableCode);
         setTableId(table.id);
         setCategories(categories);
+        setRestaurantName(restaurant?.name || APP_NAME);
         if (categories.length) setActiveCategory(categories[0].id);
       })
       .catch((e) => setError(e.message))
@@ -374,11 +377,13 @@ export default function Menu() {
   const cartCount = cart.reduce((n, l) => n + l.quantity, 0);
   const cartTotal = cart.reduce((sum, l) => sum + l.unitPrice * l.quantity, 0) * 1.05;
 
+  const [firstWord, ...otherWords] = restaurantName.split(' ');
+
   return (
     <div className="app-shell">
       <div className="brand-bar">
         <div className="brand">
-          Vijay's <span>Food Politics</span>
+          {firstWord} <span>{otherWords.join(' ')}</span>
         </div>
         {tableId && (
           <div className="brand-bar-right">
@@ -484,6 +489,7 @@ export default function Menu() {
               );
             })}
           </div>
+          {restaurantName !== APP_NAME && <p className="powered-by">Powered by {APP_NAME}</p>}
         </>
       )}
 

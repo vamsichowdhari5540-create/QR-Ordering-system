@@ -1,50 +1,35 @@
+// Makes every app icon from logo-source.svg:  node scripts/generate-icons.cjs
 const path = require('path');
 const fs = require('fs');
 const sharp = require('sharp');
 
-const srcPath = path.join(__dirname, 'logo-source.png');
-const outDir = path.join(__dirname, '..', 'public', 'icons');
-fs.mkdirSync(outDir, { recursive: true });
+const svg = fs.readFileSync(path.join(__dirname, 'logo-source.svg'));
+const web = path.join(__dirname, '../public/icons');
+const android = path.join(__dirname, '../../android-twa');
+const res = path.join(android, 'app/src/main/res');
 
-// The logo itself is used exactly as supplied — no redraw, no recolor, no
-// crop. It just isn't quite square (1299x1211), so it's padded to a square
-// canvas with its own background color sampled from a corner pixel, which is
-// invisible padding, not an edit to the artwork.
-const BG = { r: 250, g: 186, b: 8 };
-
-async function squared() {
-  const { width, height } = await sharp(srcPath).metadata();
-  const size = Math.max(width, height);
-  return sharp(srcPath)
-    .resize(size, size, { fit: 'contain', background: BG })
-    .toBuffer();
-}
-
-// Maskable icons are cropped hard into a circle/squircle by Android — unlike
-// the regular icons, this one needs the unchanged logo shrunk (uniformly,
-// same aspect ratio) inside extra padding so that crop doesn't eat into
-// "FOOD", "Politics", or the splash accents at the edges.
-async function maskable(square) {
-  const inset = await sharp(square).resize(760, 760, { fit: 'contain', background: BG }).toBuffer();
-  return sharp(inset).extend({ top: 126, bottom: 126, left: 126, right: 126, background: BG }).toBuffer();
+// The artwork sits inside the middle 80%, which is the part Android's round
+// and squircle masks always keep, so one drawing works for every icon.
+const targets = [
+  [path.join(web, 'icon-192.png'), 192],
+  [path.join(web, 'icon-512.png'), 512],
+  [path.join(web, 'maskable-192.png'), 192],
+  [path.join(web, 'maskable-512.png'), 512],
+  [path.join(web, 'apple-touch-icon.png'), 180],
+  [path.join(android, 'store_icon.png'), 512],
+];
+const densities = { mdpi: 1, hdpi: 1.5, xhdpi: 2, xxhdpi: 3, xxxhdpi: 4 };
+for (const [name, scale] of Object.entries(densities)) {
+  targets.push([path.join(res, `mipmap-${name}/ic_launcher.png`), 48 * scale]);
+  targets.push([path.join(res, `mipmap-${name}/ic_maskable.png`), Math.round(82 * scale)]);
+  targets.push([path.join(res, `drawable-${name}/splash.png`), 300 * scale]);
 }
 
 (async () => {
-  const square = await squared();
-  const maskableSquare = await maskable(square);
-
-  const targets = [
-    { file: 'icon-192.png', size: 192, src: square },
-    { file: 'icon-512.png', size: 512, src: square },
-    { file: 'maskable-192.png', size: 192, src: maskableSquare },
-    { file: 'maskable-512.png', size: 512, src: maskableSquare },
-    { file: 'apple-touch-icon.png', size: 180, src: square },
-  ];
-
-  for (const t of targets) {
-    await sharp(t.src).resize(t.size, t.size).png().toFile(path.join(outDir, t.file));
-    console.log('wrote', t.file);
+  for (const [file, size] of targets) {
+    await sharp(svg, { density: 300 }).resize(size, size).png().toFile(file);
   }
+  console.log(`wrote ${targets.length} icons`);
 })().catch((e) => {
   console.error(e);
   process.exit(1);

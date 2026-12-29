@@ -3,10 +3,11 @@
 //
 // Error messages are never sent: Postgres puts the offending values in them,
 // which can be a guest's name or number. The full error stays in Render's logs.
-const path = require('node:path');
+const { APP_NAME, restaurant } = require('../config/restaurant');
 
 const WINDOW_MS = 15 * 60 * 1000; // repeats within this time become one summary
 const SEND_TIMEOUT_MS = 5000;
+const SENDER = restaurant.name === APP_NAME ? APP_NAME : `${APP_NAME} · ${restaurant.name}`;
 
 // What the common failures mean to the restaurant.
 const MEANING = {
@@ -80,7 +81,7 @@ function createAlerts({ token, chatId, windowMs = WINDOW_MS, retryMs = 2000 }) {
       if (repeats === 0) return;
       startWindow(key, title);
       const times = repeats === 1 ? 'once more' : `${repeats} more times`;
-      send(`⚠️ Food Politics\n${title}\nThis happened ${times} in the last ${Math.round(windowMs / 60000)} minutes.`);
+      send(`⚠️ ${SENDER}\n${title}\nThis happened ${times} in the last ${Math.round(windowMs / 60000)} minutes.`);
     }, windowMs).unref();
   }
 
@@ -93,14 +94,14 @@ function createAlerts({ token, chatId, windowMs = WINDOW_MS, retryMs = 2000 }) {
       return;
     }
     startWindow(key, title);
-    await send(`🔴 Food Politics\n${title}\n\n${detail}\n\nThe full error is in Render's logs.`);
+    await send(`🔴 ${SENDER}\n${title}\n\n${detail}\n\nThe full error is in Render's logs.`);
   }
 
   // A crash has to be sent before the process ends.
   async function crashed(err) {
     if (!token || !chatId) return;
     const { detail } = describe(err, 'The server crashed');
-    await attempt(`🔴 Food Politics\nThe server stopped because of an error. Render should restart it.\n\n${detail}`);
+    await attempt(`🔴 ${SENDER}\nThe server stopped because of an error. Render should restart it.\n\n${detail}`);
   }
 
   return { report, crashed };

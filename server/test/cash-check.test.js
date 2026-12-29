@@ -13,7 +13,7 @@ let orders = 0;
 before(async () => {
   await applySchema();
   const { rows } = await lite.query(
-    `INSERT INTO admins (email, "passwordHash", name) VALUES ('owner@example.test', 'x', 'Vijay') RETURNING id`
+    `INSERT INTO admins (email, "passwordHash", name) VALUES ('owner@example.test', 'x', 'Asha') RETURNING id`
   );
   owner = rows[0].id;
   server = app.listen(0, '127.0.0.1');
@@ -65,7 +65,7 @@ test('a drawer that matches shows no difference', async () => {
   assert.equal(latest.cashReceived, 500);
   assert.equal(latest.expected, 1500);
   assert.equal(latest.difference, 0);
-  assert.equal(latest.countedByName, 'Vijay');
+  assert.equal(latest.countedByName, 'Asha');
 });
 
 test('short and over are worked out to the paisa', async () => {

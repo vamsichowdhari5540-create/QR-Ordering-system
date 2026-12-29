@@ -19,7 +19,7 @@ async function seedAdmin() {
   await adminModel.createAdmin({
     email,
     passwordHash,
-    name: "Vijay's FOOD POLITICS Owner",
+    name: 'Owner',
     role: 'OWNER',
   });
   console.log('Seeded admin:', email);

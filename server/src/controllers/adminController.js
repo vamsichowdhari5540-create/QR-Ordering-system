@@ -420,7 +420,7 @@ async function exportDayStatement(req, res) {
   const doc = buildDayStatement({ date: summary.date, summary, orders, cashCheck });
 
   res.setHeader('Content-Type', 'application/pdf');
-  res.setHeader('Content-Disposition', `attachment; filename="food-politics-statement-${summary.date}.pdf"`);
+  res.setHeader('Content-Disposition', `attachment; filename="sales-statement-${summary.date}.pdf"`);
   doc.pipe(res);
   doc.end();
 }
