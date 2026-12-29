@@ -2,6 +2,7 @@ require('dotenv').config();
 const fs = require('fs');
 const path = require('path');
 const { Client } = require('pg');
+const { databaseSsl } = require('../config/databaseSsl');
 
 async function migrate() {
   const schema = fs.readFileSync(path.join(__dirname, 'schema.sql'), 'utf8');
@@ -12,7 +13,7 @@ async function migrate() {
     user: process.env.DB_USER?.trim(),
     password: process.env.DB_PASSWORD?.trim(),
     database: process.env.DB_NAME?.trim() || 'postgres',
-    ssl: process.env.DB_SSL === 'false' ? undefined : { rejectUnauthorized: false },
+    ssl: databaseSsl(),
   });
 
   await client.connect();

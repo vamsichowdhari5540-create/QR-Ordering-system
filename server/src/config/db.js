@@ -1,4 +1,5 @@
 const { Pool, types } = require('pg');
+const { databaseSsl } = require('./databaseSsl');
 
 // mysql2 (decimalNumbers: true) returned NUMERIC and COUNT(*) as JS numbers;
 // pg returns both as strings by default to avoid silent precision loss. Every
@@ -19,7 +20,7 @@ const pgPool = new Pool({
   password: process.env.DB_PASSWORD?.trim(),
   database: process.env.DB_NAME?.trim() || 'postgres',
   max: 10,
-  ssl: process.env.DB_SSL === 'false' ? undefined : { rejectUnauthorized: false },
+  ssl: databaseSsl(),
 });
 
 // This codebase was written against mysql2's interface: `pool.query(sql,

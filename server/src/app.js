@@ -10,6 +10,7 @@ const menuRoutes = require('./routes/menuRoutes');
 const orderRoutes = require('./routes/orderRoutes');
 const sessionRoutes = require('./routes/sessionRoutes');
 const adminRoutes = require('./routes/adminRoutes');
+const { databaseHealth } = require('./controllers/healthController');
 
 const app = express();
 
@@ -42,6 +43,7 @@ app.use(
 app.use(express.json({ limit: '1mb' }));
 
 app.get('/api/health', (req, res) => res.json({ success: true, status: 'ok' }));
+app.get('/api/health/db', databaseHealth);
 
 app.use('/api/auth', authRoutes);
 app.use('/api/menu', menuRoutes);
