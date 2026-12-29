@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { api } from '../api.js';
 import Spinner from '../components/Spinner.jsx';
+import CashCheck from '../components/CashCheck.jsx';
 import { methodLabel } from '../components/SettleBill.jsx';
 import { roleHome } from '../roleHome.js';
 
@@ -169,6 +170,18 @@ export default function AdminHistory() {
     }
   }
 
+  async function saveCount(values) {
+    try {
+      await api.recordCashCount(token, { date, ...values });
+      setData(await api.dayHistory(token, date));
+      setError('');
+      return true;
+    } catch (e) {
+      setError(e.message);
+      return false;
+    }
+  }
+
   async function exportPdf() {
     setExporting(true);
     try {
@@ -278,6 +291,13 @@ export default function AdminHistory() {
               </span>
             </div>
           </div>
+
+          {data.cashCheck && (
+            <div className="hist-section">
+              <div className="hist-section-title">Cash drawer check</div>
+              <CashCheck key={data.date} check={data.cashCheck} received={pay.cash} onSave={saveCount} />
+            </div>
+          )}
 
           {summary.breakdown.byCategory.length > 0 && (
             <div className="hist-section">

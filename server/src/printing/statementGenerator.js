@@ -97,7 +97,7 @@ function drawTableHeader(doc, x, y) {
  * with a running balance, voided orders shown but not counted.
  * Returns a PDFDocument the caller pipes to the response.
  */
-function buildDayStatement({ date, summary, orders, restaurantName = "Vijay's FOOD POLITICS" }) {
+function buildDayStatement({ date, summary, orders, cashCheck, restaurantName = "Vijay's FOOD POLITICS" }) {
   const doc = new PDFDocument({ size: 'A4', margin: 40, bufferPages: true });
   doc.registerFont(FONT, FONT_FILES[FONT]);
   doc.registerFont(FONT_BOLD, FONT_FILES[FONT_BOLD]);
@@ -162,10 +162,34 @@ function buildDayStatement({ date, summary, orders, restaurantName = "Vijay's FO
   ];
   doc.font(FONT_BOLD).fontSize(8).fillColor(SOFT).text('MONEY RECEIVED ON THIS DAY', x, y);
   y += 15;
+  const moneyTop = y;
   for (const [label, value] of moneyRows) {
     doc.font(FONT).fontSize(9).fillColor(INK).text(label, x, y, { width: 200, lineBreak: false });
     doc.font(FONT_BOLD).text(money(value), x + 200, y, { width: 90, align: 'right', lineBreak: false });
     y += 14;
+  }
+
+  // The latest count of the drawer, beside the money it is checked against.
+  const count = cashCheck?.latest;
+  if (count) {
+    const left = x + 320;
+    const gap = count.difference;
+    const drawerRows = [
+      ['Change at the start', count.openingCash],
+      ['Cash bills', count.cashReceived],
+      ['Taken out', count.takenOut],
+      ['Should be there', count.expected],
+      ['Counted', count.countedCash],
+      [gap < 0 ? 'Short by' : gap > 0 ? 'Over by' : 'Difference', Math.abs(gap)],
+    ];
+    let rowY = moneyTop;
+    doc.font(FONT_BOLD).fontSize(8).fillColor(SOFT).text('CASH DRAWER', left, moneyTop - 15);
+    for (const [label, value] of drawerRows) {
+      doc.font(FONT).fontSize(9).fillColor(INK).text(label, left, rowY, { width: 110, lineBreak: false });
+      doc.font(FONT_BOLD).text(money(value), left + 110, rowY, { width: 85, align: 'right', lineBreak: false });
+      rowY += 14;
+    }
+    y = Math.max(y, rowY);
   }
   y += 14;
 

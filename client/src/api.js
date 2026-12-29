@@ -51,6 +51,12 @@ export const api = {
       headers: authHeader(token),
       body: JSON.stringify({ paymentMethod }),
     }),
+  recordCashCount: (token, body) =>
+    request('/api/admin/cash-counts', {
+      method: 'POST',
+      headers: authHeader(token),
+      body: JSON.stringify(body),
+    }),
   settleGuest: (token, sessionId, customerId, paymentMethod) =>
     request(`/api/admin/sessions/${sessionId}/settle-guest`, {
       method: 'POST',

@@ -266,6 +266,23 @@ CREATE TABLE IF NOT EXISTS print_jobs (
 CREATE INDEX IF NOT EXISTS idx_print_jobs_status ON print_jobs (status);
 CREATE INDEX IF NOT EXISTS idx_print_jobs_order ON print_jobs ("orderId");
 
+-- 9. CASH COUNTS (day-end drawer check)
+-- Every count is a new row and none are edited, so a count that came up short
+-- stays on record even after a recount. The newest row for a date is the current one.
+CREATE TABLE IF NOT EXISTS cash_counts (
+  id SERIAL PRIMARY KEY,
+  date DATE NOT NULL,
+  "openingCash" DECIMAL(12, 2) NOT NULL CHECK ("openingCash" >= 0),
+  "takenOut" DECIMAL(12, 2) NOT NULL DEFAULT 0 CHECK ("takenOut" >= 0),
+  "countedCash" DECIMAL(12, 2) NOT NULL CHECK ("countedCash" >= 0),
+  -- Cash bills recorded for the date at the moment of counting.
+  "cashReceived" DECIMAL(12, 2) NOT NULL,
+  notes TEXT NULL,
+  "countedBy" INT NULL REFERENCES admins(id),
+  "createdAt" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS idx_cash_counts_date ON cash_counts (date, id);
+
 -- ROW LEVEL SECURITY
 -- Supabase serves the public schema over its own API to anyone holding the
 -- project's public key. With this on and no policies, that API returns nothing.
@@ -284,3 +301,4 @@ ALTER TABLE order_items ENABLE ROW LEVEL SECURITY;
 ALTER TABLE daily_ledger ENABLE ROW LEVEL SECURITY;
 ALTER TABLE order_sequences ENABLE ROW LEVEL SECURITY;
 ALTER TABLE print_jobs ENABLE ROW LEVEL SECURITY;
+ALTER TABLE cash_counts ENABLE ROW LEVEL SECURITY;

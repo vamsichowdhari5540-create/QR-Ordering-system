@@ -157,6 +157,23 @@ router.get(
   adminController.exportDayStatement
 );
 
+// Counting the drawer at the end of the day.
+const amount = (field) =>
+  body(field, 'Enter an amount of zero or more').isFloat({ min: 0, max: 9999999 }).toFloat();
+router.post(
+  '/cash-counts',
+  ownerOnly,
+  [
+    body('date', 'Choose a date').isDate({ format: 'YYYY-MM-DD', strictMode: true }),
+    amount('openingCash'),
+    amount('countedCash'),
+    amount('takenOut').optional(),
+    body('notes').optional().isString().trim().isLength({ max: 300 }),
+  ],
+  validate,
+  adminController.recordCashCount
+);
+
 router.get(
   '/daily-summary',
   ownerOnly,

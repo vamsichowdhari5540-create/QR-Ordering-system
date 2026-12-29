@@ -2227,6 +2227,99 @@ input:focus {
   color: var(--ink-soft);
 }
 
+/* ---------- cash drawer check ---------- */
+
+.cash-form {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.9rem;
+  max-width: 38rem;
+  padding: 1.1rem;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.cash-form > .wide,
+.cash-expected,
+.cash-result,
+.cash-changed,
+.cash-earlier,
+.cash-actions {
+  grid-column: 1 / -1;
+}
+
+.cash-field {
+  display: grid;
+  gap: 0.35rem;
+  font-size: 0.85rem;
+  color: var(--ink-soft);
+}
+
+.cash-field input {
+  width: 100%;
+  padding: 0.65rem 0.75rem;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+  font-size: 1rem;
+}
+
+.cash-expected,
+.cash-earlier {
+  display: grid;
+  gap: 0.25rem;
+}
+
+.cash-expected strong {
+  font-size: 1.3rem;
+}
+
+.cash-form small {
+  color: var(--ink-soft);
+}
+
+.cash-result {
+  padding: 0.7rem 0.85rem;
+  border-radius: var(--radius);
+  font-weight: 700;
+}
+
+.cash-result.even {
+  color: var(--sage);
+  background: var(--sage-soft);
+}
+
+.cash-result.short {
+  color: var(--chili);
+  background: var(--chili-soft);
+}
+
+.cash-result.over,
+.cash-changed {
+  color: var(--amber);
+  background: var(--amber-soft);
+}
+
+.cash-changed {
+  padding: 0.7rem 0.85rem;
+  border-radius: var(--radius);
+  font-size: 0.88rem;
+}
+
+.cash-actions {
+  display: flex;
+  gap: 0.6rem;
+}
+
+@media (max-width: 640px) {
+  .cash-form {
+    grid-template-columns: 1fr;
+  }
+}
+
 .hist-fix {
   display: inline-flex;
   flex-wrap: wrap;

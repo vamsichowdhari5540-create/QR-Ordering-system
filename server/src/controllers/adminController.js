@@ -4,6 +4,7 @@ const menuModel = require('../models/menuModel');
 const printJobModel = require('../models/printJobModel');
 const ledgerModel = require('../models/ledgerModel');
 const customerModel = require('../models/customerModel');
+const cashCountModel = require('../models/cashCountModel');
 const pool = require('../config/db');
 const { staffOrder, kitchenTicket } = require('../utils/orderViews');
 const { buildKotPayload } = require('../printing/kotGenerator');
@@ -331,6 +332,8 @@ async function getDayHistory(req, res) {
     ledgerModel.getDayOrders(date),
   ]);
 
+  const cashCheck = await cashCountModel.getCashCheck(summary.date, summary.payments.cash);
+
   // Group the flat order rows into the table visits they belonged to.
   const visits = new Map();
   for (const o of orders) {
@@ -369,6 +372,7 @@ async function getDayHistory(req, res) {
     success: true,
     date: summary.date,
     summary,
+    cashCheck,
     cancelledCount: orders.filter((o) => o.status === 'CANCELLED').length,
     visits: [...visits.values()],
   });
@@ -382,12 +386,30 @@ async function exportDayStatement(req, res) {
     ledgerModel.getDayOrders(date),
   ]);
 
-  const doc = buildDayStatement({ date: summary.date, summary, orders });
+  const cashCheck = await cashCountModel.getCashCheck(summary.date, summary.payments.cash);
+
+  const doc = buildDayStatement({ date: summary.date, summary, orders, cashCheck });
 
   res.setHeader('Content-Type', 'application/pdf');
   res.setHeader('Content-Disposition', `attachment; filename="food-politics-statement-${summary.date}.pdf"`);
   doc.pipe(res);
   doc.end();
+}
+
+async function recordCashCount(req, res) {
+  const { date, openingCash, countedCash } = req.body;
+  const takenOut = req.body.takenOut || 0;
+  const notes = req.body.notes || null;
+  if (takenOut > 0 && !notes) {
+    return res.status(400).json({ success: false, error: 'Write what the cash was taken out for' });
+  }
+  const saved = await cashCountModel.recordCount({
+    date, openingCash, takenOut, countedCash, notes, staffId: req.admin.id,
+  });
+  if (!saved) {
+    return res.status(400).json({ success: false, error: 'That day has not started yet' });
+  }
+  res.status(201).json({ success: true });
 }
 
 async function getDailySummary(req, res) {
@@ -489,6 +511,7 @@ module.exports = {
   settleGuest,
   acknowledgeCall,
   getDailySummary,
+  recordCashCount,
   getDayHistory,
   exportDayStatement,
   completeOrder,
