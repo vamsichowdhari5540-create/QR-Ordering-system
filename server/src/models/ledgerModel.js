@@ -77,11 +77,13 @@ async function getDayOrders(date) {
             o.paidAt, o.paymentMethod, o.cancelReason,
             COALESCE(settler.name, settler.email) AS settledByName,
             COALESCE(canceller.name, canceller.email) AS cancelledByName,
+            COALESCE(corrector.name, corrector.email) AS correctedByName,
             s.status AS sessionStatus, s.openedAt, s.closedAt
      FROM orders o
      JOIN table_sessions s ON s.id = o.sessionId
      LEFT JOIN admins settler ON settler.id = o.settledBy
      LEFT JOIN admins canceller ON canceller.id = o.cancelledBy
+     LEFT JOIN admins corrector ON corrector.id = o.paymentCorrectedBy
      WHERE ${localDate('o.createdAt')} = ${dateExpr}
      ORDER BY o.createdAt DESC`,
     params

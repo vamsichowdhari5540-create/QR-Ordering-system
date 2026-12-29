@@ -220,6 +220,27 @@ async function markPaid(orderIds, { paymentMethod, staffId }, conn) {
   );
 }
 
+// Fixes the method on a whole bill: every order the same guest paid for in the
+// same settlement, which all carry the same paidAt. Who first took the money and
+// when stay as they were.
+async function correctPaymentMethod(orderId, { paymentMethod, staffId }) {
+  const [rows] = await pool.query('SELECT paidAt FROM orders WHERE id = :orderId', { orderId });
+  if (!rows[0]) return { error: 'NOT_FOUND' };
+  if (!rows[0].paidAt) return { error: 'NOT_PAID' };
+  await pool.query(
+    `UPDATE orders SET paymentMethod = :paymentMethod,
+       paymentCorrectedBy = :staffId, paymentCorrectedAt = NOW()
+     FROM orders bill
+     WHERE bill.id = :orderId
+       AND orders.sessionId = bill.sessionId
+       AND orders.customerId IS NOT DISTINCT FROM bill.customerId
+       AND orders.paidAt = bill.paidAt
+       AND orders.paymentMethod IS DISTINCT FROM :paymentMethod`,
+    { orderId, paymentMethod, staffId }
+  );
+  return { order: await getOrderById(orderId) };
+}
+
 async function markKotPrinted(orderId) {
   await pool.query('UPDATE orders SET kotPrintedAt = NOW() WHERE id = :orderId', { orderId });
 }
@@ -345,6 +366,7 @@ module.exports = {
   completeOrder,
   cancelOrder,
   markPaid,
+  correctPaymentMethod,
   markReady,
   getPendingOrders,
   getKitchenQueue,

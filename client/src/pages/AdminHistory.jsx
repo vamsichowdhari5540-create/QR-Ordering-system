@@ -34,12 +34,46 @@ function orderNote(o) {
   }
   if (!o.paidAt) return 'Not paid yet';
   const how = methodLabel(o.paymentMethod);
-  return [how ? `Paid by ${how}` : 'Paid, method not recorded', o.settledByName && `taken by ${o.settledByName}`]
+  return [how ? `Paid by ${how}` : 'Paid, method not recorded', o.settledByName && `taken by ${o.settledByName}`, o.correctedByName && `corrected by ${o.correctedByName}`]
     .filter(Boolean)
     .join(' · ');
 }
 
-function Visit({ visit }) {
+// Fixing a wrong method changes the whole bill, so it asks once more first.
+function FixMethod({ order, onFix }) {
+  const [asking, setAsking] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const other = order.paymentMethod === 'CASH' ? 'UPI' : 'CASH';
+
+  if (!asking) {
+    return (
+      <button className="chip-btn" onClick={() => setAsking(true)}>
+        Wrong method?
+      </button>
+    );
+  }
+  async function fix(method) {
+    setBusy(true);
+    await onFix(order.id, method);
+    setBusy(false);
+    setAsking(false);
+  }
+  const choices = order.paymentMethod ? [other] : ['CASH', 'UPI'];
+  return (
+    <span className="hist-fix">
+      {choices.map((m) => (
+        <button key={m} className="chip-btn done" disabled={busy} onClick={() => fix(m)}>
+          Change this bill to {methodLabel(m)}
+        </button>
+      ))}
+      <button className="chip-btn" disabled={busy} onClick={() => setAsking(false)}>
+        Keep
+      </button>
+    </span>
+  );
+}
+
+function Visit({ visit, onFix }) {
   const [open, setOpen] = useState(false);
   const live = visit.orders.filter((o) => o.status !== 'CANCELLED');
   const settled = visit.sessionStatus === 'CLOSED';
@@ -73,7 +107,12 @@ function Visit({ visit }) {
                 {ORDER_TAG[o.status] || o.status}
               </span>
               <span className="hist-order-amount">{money(o.grandTotal)}</span>
-              {orderNote(o) && <span className="hist-order-note">{orderNote(o)}</span>}
+              {orderNote(o) && (
+                <span className="hist-order-note">
+                  {orderNote(o)}
+                  {o.paidAt && o.status !== 'CANCELLED' && <FixMethod order={o} onFix={onFix} />}
+                </span>
+              )}
             </div>
           ))}
         </div>
@@ -118,6 +157,17 @@ export default function AdminHistory() {
     }
     load();
   }, [token, load, navigate]);
+
+  // Refreshes in place, so the opened table stays open.
+  async function fixMethod(orderId, method) {
+    try {
+      await api.correctPaymentMethod(token, orderId, method);
+      setData(await api.dayHistory(token, date));
+      setError('');
+    } catch (e) {
+      setError(e.message);
+    }
+  }
 
   async function exportPdf() {
     setExporting(true);
@@ -262,7 +312,7 @@ export default function AdminHistory() {
             {data.visits.length === 0 ? (
               <div className="empty-note">No orders were taken on this day.</div>
             ) : (
-              data.visits.map((v) => <Visit key={v.sessionId} visit={v} />)
+              data.visits.map((v) => <Visit key={v.sessionId} visit={v} onFix={fixMethod} />)
             )}
           </div>
         </>

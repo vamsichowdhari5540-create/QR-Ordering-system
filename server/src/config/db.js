@@ -49,6 +49,7 @@ const QUOTED_IDENTIFIERS = [
   'sessionStatus', 'idleMinutes', 'callRequestedAt', 'accessToken',
   'requestId', 'paymentMethod', 'settledBy', 'settledByName', 'cancelReason',
   'hasVariants', 'groupName', 'cancelledBy', 'cancelledByName', 'cancelledAt',
+  'paymentCorrectedBy', 'paymentCorrectedAt', 'correctedByName',
 ];
 const IDENTIFIER_RE = new RegExp(`\\b(${QUOTED_IDENTIFIERS.join('|')})\\b`, 'g');
 

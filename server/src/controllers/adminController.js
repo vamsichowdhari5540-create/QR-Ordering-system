@@ -360,6 +360,7 @@ async function getDayHistory(req, res) {
       settledByName: o.settledByName,
       cancelReason: o.cancelReason,
       cancelledByName: o.cancelledByName,
+      correctedByName: o.correctedByName,
     });
     if (o.status !== 'CANCELLED') visit.total += Number(o.grandTotal);
   }
@@ -432,6 +433,16 @@ async function cancelOrder(req, res) {
   res.json({ success: true, order: staffOrder(result.order) });
 }
 
+async function correctPaymentMethod(req, res) {
+  const { order, error } = await orderModel.correctPaymentMethod(req.params.orderId, {
+    paymentMethod: req.body.paymentMethod,
+    staffId: req.admin.id,
+  });
+  if (error === 'NOT_FOUND') return refuseMove(res, error);
+  if (error) return res.status(409).json({ success: false, error: 'That bill has not been paid yet' });
+  res.json({ success: true, order: staffOrder(order) });
+}
+
 // Consumed by the kitchen display screen (client /kitchen).
 async function getKitchenQueue(req, res) {
   const orders = await orderModel.getKitchenQueue();
@@ -482,6 +493,7 @@ module.exports = {
   exportDayStatement,
   completeOrder,
   cancelOrder,
+  correctPaymentMethod,
   getKitchenQueue,
   markOrderReady,
   getPendingPrintJobs,

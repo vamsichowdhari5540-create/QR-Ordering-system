@@ -190,7 +190,10 @@ CREATE TABLE IF NOT EXISTS orders (
   "settledBy" INT NULL REFERENCES admins(id),
   "cancelReason" VARCHAR(200) NULL,
   "cancelledBy" INT NULL REFERENCES admins(id),
-  "cancelledAt" TIMESTAMPTZ NULL
+  "cancelledAt" TIMESTAMPTZ NULL,
+  -- Set when the owner fixes a wrongly recorded method.
+  "paymentCorrectedBy" INT NULL REFERENCES admins(id),
+  "paymentCorrectedAt" TIMESTAMPTZ NULL
 );
 ALTER TABLE orders ADD COLUMN IF NOT EXISTS "accessToken" VARCHAR(64) NULL;
 ALTER TABLE orders ADD COLUMN IF NOT EXISTS "requestId" UUID NULL;
@@ -200,6 +203,8 @@ ALTER TABLE orders ADD COLUMN IF NOT EXISTS "settledBy" INT NULL REFERENCES admi
 ALTER TABLE orders ADD COLUMN IF NOT EXISTS "cancelReason" VARCHAR(200) NULL;
 ALTER TABLE orders ADD COLUMN IF NOT EXISTS "cancelledBy" INT NULL REFERENCES admins(id);
 ALTER TABLE orders ADD COLUMN IF NOT EXISTS "cancelledAt" TIMESTAMPTZ NULL;
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS "paymentCorrectedBy" INT NULL REFERENCES admins(id);
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS "paymentCorrectedAt" TIMESTAMPTZ NULL;
 CREATE INDEX IF NOT EXISTS idx_orders_paid_at ON orders ("paidAt");
 CREATE UNIQUE INDEX IF NOT EXISTS uq_orders_request_id ON orders ("requestId");
 CREATE INDEX IF NOT EXISTS idx_orders_session ON orders ("sessionId");

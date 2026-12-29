@@ -6,7 +6,14 @@ function staffOrder({ accessToken, ...order }) {
 
 // What the guest who placed an order may see: nothing about which staff member
 // handled it, or the reason staff wrote down for cancelling it.
-function customerOrder({ settledBy, cancelledBy, cancelReason, ...order }) {
+function customerOrder({
+  settledBy,
+  cancelledBy,
+  cancelReason,
+  paymentCorrectedBy,
+  paymentCorrectedAt,
+  ...order
+}) {
   return order;
 }
 

@@ -2227,7 +2227,17 @@ input:focus {
   color: var(--ink-soft);
 }
 
+.hist-fix {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
 .hist-order-note {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
   grid-column: 1 / -1;
   color: var(--ink-soft);
   font-size: 0.78rem;

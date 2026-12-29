@@ -127,6 +127,50 @@ test('a table that owes nothing closes without a method', async () => {
   assert.equal((await closeTable(rows[0])).status, 200);
 });
 
+// ---- correcting a method ----
+
+const correct = (order, paymentMethod, role = 'OWNER') =>
+  send('POST', `/admin/orders/${order.id}/payment-method`, { role, body: { paymentMethod } });
+
+test('the owner can correct the method for a whole bill, and it is recorded', async () => {
+  const first = await served();
+  const second = await served(); // same guest, so the same bill
+  const other = await served('Sita', '9700000003');
+  await settle(first, 'CASH');
+  await settle(other, 'CASH');
+  const paidAt = (await row(first)).paidAt;
+
+  assert.equal((await correct(first, 'UPI')).status, 200);
+  for (const order of [first, second]) {
+    const saved = await row(order);
+    assert.equal(saved.paymentMethod, 'UPI');
+    assert.equal(saved.settledBy, staff.SERVER);
+    assert.equal(saved.paymentCorrectedBy, staff.OWNER);
+    assert.ok(saved.paymentCorrectedAt);
+    assert.deepEqual(saved.paidAt, paidAt);
+  }
+  assert.equal((await row(other)).paymentMethod, 'CASH');
+  const orders = (await history()).visits.flatMap((v) => v.orders);
+  assert.equal(orders.find((o) => o.id === first.id).correctedByName, 'Vijay');
+});
+
+test('correcting to the same method records nothing', async () => {
+  const order = await served();
+  await settle(order, 'CASH');
+  assert.equal((await correct(order, 'CASH')).status, 200);
+  assert.equal((await row(order)).paymentCorrectedBy, null);
+});
+
+test('only a paid bill can be corrected, and only by the owner', async () => {
+  const order = await served();
+  assert.equal((await correct(order, 'UPI')).status, 409);
+  await settle(order, 'CASH');
+  assert.equal((await correct(order, 'UPI', 'SERVER')).status, 403);
+  assert.equal((await correct(order, 'CARD')).status, 400);
+  assert.equal((await correct({ id: 'ORD-NONE' }, 'UPI')).status, 404);
+  assert.equal((await row(order)).paymentMethod, 'CASH');
+});
+
 // ---- cancelling ----
 
 test('cancelling records the reason, who and when', async () => {
@@ -154,7 +198,7 @@ test('the guest is not shown staff details or the reason', async () => {
   const res = await send('GET', `/orders/${order.id}?token=${order.accessToken}`);
   assert.equal(res.body.order.status, 'CANCELLED');
   for (const shown of [order, res.body.order]) {
-    for (const field of ['cancelReason', 'cancelledBy', 'settledBy']) assert.ok(!(field in shown), field);
+    for (const field of ['cancelReason', 'cancelledBy', 'settledBy', 'paymentCorrectedBy']) assert.ok(!(field in shown), field);
   }
 });
 

@@ -45,6 +45,12 @@ export const api = {
       body: JSON.stringify({ reason }),
     }),
   pendingPrintJobs: (token) => request('/api/admin/print-jobs/pending', { headers: authHeader(token) }),
+  correctPaymentMethod: (token, orderId, paymentMethod) =>
+    request(`/api/admin/orders/${orderId}/payment-method`, {
+      method: 'POST',
+      headers: authHeader(token),
+      body: JSON.stringify({ paymentMethod }),
+    }),
   settleGuest: (token, sessionId, customerId, paymentMethod) =>
     request(`/api/admin/sessions/${sessionId}/settle-guest`, {
       method: 'POST',

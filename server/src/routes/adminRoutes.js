@@ -190,6 +190,15 @@ router.post(
   adminController.cancelOrder
 );
 
+// Fixes a bill recorded as cash that was really UPI, or the other way round.
+router.post(
+  '/orders/:orderId/payment-method',
+  ownerOnly,
+  [param('orderId').isString().trim().notEmpty(), paymentMethod()],
+  validate,
+  adminController.correctPaymentMethod
+);
+
 // Consumed by the kitchen display screen (client /kitchen)
 router.get('/kitchen/orders', kitchenStaff, adminController.getKitchenQueue);
 router.post(
