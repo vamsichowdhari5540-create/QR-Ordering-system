@@ -10,6 +10,7 @@
     "migrate": "node src/db/migrate.js",
     "seed": "node src/db/seed.js",
     "table-codes": "node scripts/table-codes.js",
+    "set-password": "node scripts/set-password.js",
     "telegram-setup": "node scripts/telegram-setup.js",
     "test": "node --test \"test/**/*.test.js\""
   },

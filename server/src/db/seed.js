@@ -1,63 +1,6 @@
 require('dotenv').config();
-const bcrypt = require('bcryptjs');
 const pool = require('../config/db');
-const adminModel = require('../models/adminModel');
-
-async function seedAdmin() {
-  const email = process.env.SEED_ADMIN_EMAIL;
-  const password = process.env.SEED_ADMIN_PASSWORD;
-  if (!email || !password) {
-    console.log('SEED_ADMIN_EMAIL / SEED_ADMIN_PASSWORD not set, skipping admin seed.');
-    return;
-  }
-  const existing = await adminModel.findByEmail(email);
-  if (existing) {
-    console.log('Admin already exists:', email);
-    return;
-  }
-  const passwordHash = await bcrypt.hash(password, 12);
-  await adminModel.createAdmin({
-    email,
-    passwordHash,
-    name: 'Owner',
-    role: 'OWNER',
-  });
-  console.log('Seeded admin:', email);
-}
-
-async function seedServer() {
-  const email = process.env.SEED_SERVER_EMAIL;
-  const password = process.env.SEED_SERVER_PASSWORD;
-  if (!email || !password) {
-    console.log('SEED_SERVER_EMAIL / SEED_SERVER_PASSWORD not set, skipping server seed.');
-    return;
-  }
-  const existing = await adminModel.findByEmail(email);
-  if (existing) {
-    console.log('Server account already exists:', email);
-    return;
-  }
-  const passwordHash = await bcrypt.hash(password, 12);
-  await adminModel.createAdmin({ email, passwordHash, name: 'Floor Server', role: 'SERVER' });
-  console.log('Seeded server:', email);
-}
-
-async function seedKitchen() {
-  const email = process.env.SEED_KITCHEN_EMAIL;
-  const password = process.env.SEED_KITCHEN_PASSWORD;
-  if (!email || !password) {
-    console.log('SEED_KITCHEN_EMAIL / SEED_KITCHEN_PASSWORD not set, skipping kitchen seed.');
-    return;
-  }
-  const existing = await adminModel.findByEmail(email);
-  if (existing) {
-    console.log('Kitchen account already exists:', email);
-    return;
-  }
-  const passwordHash = await bcrypt.hash(password, 12);
-  await adminModel.createAdmin({ email, passwordHash, name: 'Kitchen', role: 'KITCHEN' });
-  console.log('Seeded kitchen:', email);
-}
+const { seedLogins } = require('./seedLogins');
 
 // The restaurant's actual printed menu card, transcribed category by category.
 // Obvious card typos are corrected (Manchuriya -> Manchurian, Statars ->
@@ -250,9 +193,7 @@ async function seedMenu() {
 }
 
 async function main() {
-  await seedAdmin();
-  await seedServer();
-  await seedKitchen();
+  await seedLogins();
   await seedMenu();
   process.exit(0);
 }

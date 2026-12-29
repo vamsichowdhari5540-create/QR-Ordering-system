@@ -16,4 +16,22 @@ async function createAdmin({ email, passwordHash, name, role }) {
   return result.insertId;
 }
 
-module.exports = { findByEmail, createAdmin };
+async function listLogins() {
+  const [rows] = await pool.query('SELECT id, name, email FROM admins WHERE active = TRUE ORDER BY id');
+  return rows;
+}
+
+async function roleHasLogin(role) {
+  const [rows] = await pool.query('SELECT id FROM admins WHERE role = :role LIMIT 1', { role });
+  return rows.length > 0;
+}
+
+async function updatePassword(id, passwordHash) {
+  const [result] = await pool.query('UPDATE admins SET passwordHash = :passwordHash WHERE id = :id', {
+    id,
+    passwordHash,
+  });
+  return result.affectedRows;
+}
+
+module.exports = { findByEmail, createAdmin, listLogins, roleHasLogin, updatePassword };

@@ -20,7 +20,7 @@ function ok(label, cond) {
 }
 
 async function main() {
-  const admin = await adminModel.findByEmail('owner@foodpolitics.local');
+  const admin = await adminModel.findByEmail('owner@yemkavali.local');
   ok('admin login lookup', admin && admin.role === 'OWNER');
 
   const menu = await menuModel.getFullMenuForCustomer();
