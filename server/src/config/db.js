@@ -21,7 +21,34 @@ const pgPool = new Pool({
   database: process.env.DB_NAME?.trim() || 'postgres',
   max: 10,
   ssl: databaseSsl(),
+  keepAlive: true,
+  // Without a limit, requests would wait forever while the database is unreachable.
+  connectionTimeoutMillis: 10000,
 });
+
+// The network or Supabase can drop a connection at any time. The pool replaces
+// it by itself, but Node shuts the whole server down if nobody listens for the
+// error, whether the connection was idle or in the middle of a transaction.
+pgPool.on('error', (err) => console.error('Idle database connection lost:', err.message));
+pgPool.on('connect', (client) => client.on('error', () => {})); // the query in progress reports it
+
+const RETRY_WITHIN_MS = 2000;
+
+// Opens a connection, trying once more if the first attempt is cut off quickly.
+// Only ever retries connecting. A query is never repeated, because it may have
+// reached the database before the connection was lost.
+async function connect() {
+  const startedAt = Date.now();
+  try {
+    return await pgPool.connect();
+  } catch (err) {
+    const refusedByPostgres = Boolean(err.severity); // e.g. wrong password
+    if (refusedByPostgres || Date.now() - startedAt > RETRY_WITHIN_MS) throw err;
+    console.error('Database connection failed, trying once more:', err.message || err.code);
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    return pgPool.connect();
+  }
+}
 
 // This codebase was written against mysql2's interface: `pool.query(sql,
 // {namedParams})` resolving to `[rows]`, `result.insertId` on inserts, and
@@ -113,16 +140,33 @@ async function runQuery(executor, sql, params) {
 }
 
 const pool = {
-  query: (sql, params) => runQuery((text, values) => pgPool.query(text, values), sql, params),
+  async query(sql, params) {
+    const client = await connect();
+    try {
+      return await runQuery((text, values) => client.query(text, values), sql, params);
+    } finally {
+      client.release(); // the pool discards it if the connection was lost
+    }
+  },
 
   async getConnection() {
-    const client = await pgPool.connect();
+    const client = await connect();
+    let broken = null;
     return {
       query: (sql, params) => runQuery((text, values) => client.query(text, values), sql, params),
       beginTransaction: () => client.query('BEGIN'),
       commit: () => client.query('COMMIT'),
-      rollback: () => client.query('ROLLBACK'),
-      release: () => client.release(),
+      // Always called while another error is being handled, so it must not throw
+      // and hide it. Postgres undoes the transaction itself if the connection is lost.
+      async rollback() {
+        try {
+          await client.query('ROLLBACK');
+        } catch (err) {
+          broken = err;
+          console.error('Rollback failed, dropping the connection:', err.message);
+        }
+      },
+      release: () => client.release(broken || undefined),
     };
   },
 };

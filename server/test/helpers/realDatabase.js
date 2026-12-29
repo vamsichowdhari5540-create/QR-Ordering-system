@@ -30,6 +30,7 @@ pg.Pool = class {
   query(text, values) {
     return query(text, values);
   }
+  on() {}
   async connect() {
     return { query, release() {} };
   }
