@@ -25,7 +25,9 @@ export const api = {
     request(`/api/admin/orders/${orderId}`, { headers: authHeader(token) }),
   getSession: (token, sessionId) =>
     request(`/api/admin/sessions/${sessionId}`, { headers: authHeader(token) }),
-  callServer: (tableId) => request(`/api/sessions/table/${tableId}/call-server`, { method: 'POST' }),
+  getTable: (code) => request(`/api/tables/${encodeURIComponent(code)}`),
+  callServer: (code) =>
+    request(`/api/tables/${encodeURIComponent(code)}/call-server`, { method: 'POST' }),
 
   adminLogin: (email, password) =>
     request('/api/auth/login', { method: 'POST', body: JSON.stringify({ email, password }) }),

@@ -22,6 +22,7 @@ Then create the schema and seed a menu + admin login:
 ```bash
 npm run migrate   # applies src/db/schema.sql
 npm run seed       # seeds the menu + staff accounts from the SEED_* vars
+npm run table-codes # creates each table's secret code + QR sheet in table-qrcodes/
 npm run dev         # starts on PORT (default 4000)
 ```
 

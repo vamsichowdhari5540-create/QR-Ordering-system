@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { useParams, useSearchParams, Link } from 'react-router-dom';
 import { api } from '../api.js';
 import Spinner from '../components/Spinner.jsx';
+import { menuLink } from '../tableLink.js';
 
 function money(n) {
   return `₹${Number(n).toFixed(2)}`;
@@ -56,6 +57,7 @@ export default function OrderStatus() {
       </div>
     );
 
+  const orderMoreLink = menuLink();
   const status = STATUS_COPY[order.status] || { label: order.status, tone: 'pending' };
 
   return (
@@ -100,9 +102,13 @@ export default function OrderStatus() {
       </div>
 
       <div style={{ marginTop: '1.5rem' }}>
-        <Link to={`/t/${order.tableId}`} className="secondary-btn" style={{ display: 'block', textDecoration: 'none' }}>
-          Order more
-        </Link>
+        {orderMoreLink ? (
+          <Link to={orderMoreLink} className="secondary-btn" style={{ display: 'block', textDecoration: 'none' }}>
+            Order more
+          </Link>
+        ) : (
+          <p className="sheet-sub">To order more, scan the code on your table.</p>
+        )}
       </div>
     </div>
   );

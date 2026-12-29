@@ -102,7 +102,16 @@ CREATE TABLE IF NOT EXISTS modifier_options (
   "displayOrder" INT DEFAULT 0
 );
 
--- 2. SESSIONS (table-level grouping)
+-- 2a. RESTAURANT TABLES
+-- `code` is the secret in a table's QR link and the only way for a customer to
+-- order to it. Codes are created by scripts/table-codes.js, never committed.
+CREATE TABLE IF NOT EXISTS restaurant_tables (
+  id INT PRIMARY KEY CHECK (id > 0), -- the number on the table
+  code TEXT NOT NULL UNIQUE DEFAULT replace(gen_random_uuid()::text, '-', ''),
+  "createdAt" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+-- 2b. SESSIONS (table-level grouping)
 CREATE TABLE IF NOT EXISTS table_sessions (
   id VARCHAR(64) PRIMARY KEY, -- sess_<timestamp>_<table>
   "tableId" INT NOT NULL,
@@ -228,3 +237,22 @@ CREATE TABLE IF NOT EXISTS print_jobs (
 );
 CREATE INDEX IF NOT EXISTS idx_print_jobs_status ON print_jobs (status);
 CREATE INDEX IF NOT EXISTS idx_print_jobs_order ON print_jobs ("orderId");
+
+-- ROW LEVEL SECURITY
+-- Supabase serves the public schema over its own API to anyone holding the
+-- project's public key. With this on and no policies, that API returns nothing.
+-- The server is unaffected: it connects as `postgres`, which bypasses it.
+ALTER TABLE admins ENABLE ROW LEVEL SECURITY;
+ALTER TABLE categories ENABLE ROW LEVEL SECURITY;
+ALTER TABLE items ENABLE ROW LEVEL SECURITY;
+ALTER TABLE item_variants ENABLE ROW LEVEL SECURITY;
+ALTER TABLE item_modifiers ENABLE ROW LEVEL SECURITY;
+ALTER TABLE modifier_options ENABLE ROW LEVEL SECURITY;
+ALTER TABLE restaurant_tables ENABLE ROW LEVEL SECURITY;
+ALTER TABLE table_sessions ENABLE ROW LEVEL SECURITY;
+ALTER TABLE customers ENABLE ROW LEVEL SECURITY;
+ALTER TABLE orders ENABLE ROW LEVEL SECURITY;
+ALTER TABLE order_items ENABLE ROW LEVEL SECURITY;
+ALTER TABLE daily_ledger ENABLE ROW LEVEL SECURITY;
+ALTER TABLE order_sequences ENABLE ROW LEVEL SECURITY;
+ALTER TABLE print_jobs ENABLE ROW LEVEL SECURITY;

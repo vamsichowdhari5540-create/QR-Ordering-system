@@ -20,6 +20,7 @@ pool.query = async (sql, params = {}) => {
     return [[{ id: 'sess_1_1', tableId: params.tableId, status: 'OPEN', idleMinutes: 1 }]];
   }
   if (/FROM orders/i.test(sql)) return [[]];
+  if (/FROM restaurant_tables/i.test(sql)) return [[{ id: 1 }]];
   if (/FROM admins/i.test(sql)) return [params.email === STAFF.email ? [STAFF] : []];
   throw new Error(`Unexpected query in test: ${sql}`);
 };
@@ -44,15 +45,15 @@ function from(visitor, proxy = '10.0.0.1') {
 async function lookup(orderId, headers) {
   return (await fetch(`${base}/api/orders/${orderId}?token=${TOKEN}`, { headers })).status;
 }
-async function call(tableId, headers) {
-  return (await fetch(`${base}/api/sessions/table/${tableId}/call-server`, { method: 'POST', headers })).status;
+async function call(table, headers) {
+  return (await fetch(`${base}/api/tables/code-${table}/call-server`, { method: 'POST', headers })).status;
 }
 // An empty cart is refused with 400, but still counts as an attempt.
-async function order(tableId, headers) {
+async function order(table, headers) {
   const res = await fetch(`${base}/api/orders`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', ...headers },
-    body: JSON.stringify({ tableId, customer: { name: 'A', mobile: '9700000001' }, items: [] }),
+    body: JSON.stringify({ tableCode: `code-${table}`, customer: { name: 'A', mobile: '9700000001' }, items: [] }),
   });
   return res.status;
 }
@@ -98,12 +99,6 @@ test('one table using up its call-server limit does not block another table', as
   assert.equal(await call(2, wifi), 200);
 });
 
-test('writing a table number differently does not reset its limit', async () => {
-  const wifi = from('203.0.113.5');
-  await times(3, () => call('3', wifi));
-  assert.equal(await call('03', wifi), 429);
-});
-
 test('one visitor cannot call the server from every table forever', async () => {
   const wifi = from('203.0.113.6');
   await times(45, (i) => call(1 + (i % 15), wifi));
@@ -117,7 +112,7 @@ test('one table using up its order limit does not block another table', async ()
   assert.equal(await order(2, wifi), 400);
 });
 
-test('one visitor cannot flood orders by changing the table number', async () => {
+test('one visitor cannot flood orders by changing the table code', async () => {
   const wifi = from('203.0.113.8');
   await times(150, (i) => order(1 + (i % 15), wifi));
   assert.equal(await order(16, wifi), 429);

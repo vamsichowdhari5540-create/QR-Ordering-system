@@ -9,6 +9,7 @@
     "dev": "node --watch src/server.js",
     "migrate": "node src/db/migrate.js",
     "seed": "node src/db/seed.js",
+    "table-codes": "node scripts/table-codes.js",
     "test": "node --test \"test/**/*.test.js\""
   },
   "dependencies": {

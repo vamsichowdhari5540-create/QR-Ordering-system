@@ -1,8 +1,9 @@
 import React from 'react';
 import ReactDOM from 'react-dom/client';
-import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
+import { BrowserRouter, Routes, Route } from 'react-router-dom';
 import './styles.css';
 import Menu from './pages/Menu.jsx';
+import ScanPrompt from './pages/ScanPrompt.jsx';
 import OrderStatus from './pages/OrderStatus.jsx';
 import AdminLogin from './pages/AdminLogin.jsx';
 import AdminDashboard from './pages/AdminDashboard.jsx';
@@ -17,8 +18,8 @@ ReactDOM.createRoot(document.getElementById('root')).render(
     <BrowserRouter>
       <PwaRegister />
       <Routes>
-        <Route path="/" element={<Navigate to="/t/1" replace />} />
-        <Route path="/t/:tableId" element={<Menu />} />
+        <Route path="/" element={<ScanPrompt />} />
+        <Route path="/t/:tableCode" element={<Menu />} />
         <Route path="/order/:orderId" element={<OrderStatus />} />
         <Route path="/admin" element={<AdminLogin />} />
         <Route path="/admin/dashboard" element={<AdminDashboard />} />

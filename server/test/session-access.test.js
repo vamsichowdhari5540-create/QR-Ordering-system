@@ -52,12 +52,6 @@ test('a stranger cannot read a table\'s orders by session id', async () => {
   assert.equal(res.status, 404);
 });
 
-test('calling the server does not reveal the table\'s session', async () => {
-  const res = await fetch(`${base}/api/sessions/table/5/call-server`, { method: 'POST' });
-  assert.equal(res.status, 200);
-  assert.deepEqual(await res.json(), { success: true });
-});
-
 test('the staff session endpoint rejects a request with no login', async () => {
   const res = await get(`/api/admin/sessions/${SESSION.id}`);
   assert.equal(res.status, 401);

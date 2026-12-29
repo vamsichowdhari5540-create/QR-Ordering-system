@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { api } from '../api.js';
 import Spinner from '../components/Spinner.jsx';
+import { rememberTable } from '../tableLink.js';
 
 function money(n) {
   return `₹${Number(n).toFixed(0)}`;
@@ -126,7 +127,7 @@ function ItemConfigSheet({ item, onClose, onAdd }) {
   );
 }
 
-function CartSheet({ cart, setCart, tableId, onClose, onOrderPlaced }) {
+function CartSheet({ cart, setCart, tableId, tableCode, onClose, onOrderPlaced }) {
   const [name, setName] = useState('');
   const [mobile, setMobile] = useState('');
   const [placing, setPlacing] = useState(false);
@@ -158,7 +159,7 @@ function CartSheet({ cart, setCart, tableId, onClose, onOrderPlaced }) {
     setPlacing(true);
     try {
       const body = {
-        tableId: Number(tableId),
+        tableCode,
         customer: { name: name.trim(), mobile: mobile.trim() },
         items: cart.map((l) => ({
           itemId: l.itemId,
@@ -250,8 +251,9 @@ function CartSheet({ cart, setCart, tableId, onClose, onOrderPlaced }) {
 }
 
 export default function Menu() {
-  const { tableId } = useParams();
+  const { tableCode } = useParams();
   const navigate = useNavigate();
+  const [tableId, setTableId] = useState(null);
   const [categories, setCategories] = useState([]);
   const [activeCategory, setActiveCategory] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -267,15 +269,16 @@ export default function Menu() {
   // One fetch for the whole menu — tab switching is then instant (no round
   // trip per tab) and search can look across every category at once.
   useEffect(() => {
-    api
-      .getCustomerMenu()
-      .then(({ categories }) => {
+    Promise.all([api.getTable(tableCode), api.getCustomerMenu()])
+      .then(([{ table }, { categories }]) => {
+        rememberTable(tableCode);
+        setTableId(table.id);
         setCategories(categories);
         if (categories.length) setActiveCategory(categories[0].id);
       })
       .catch((e) => setError(e.message))
       .finally(() => setLoading(false));
-  }, []);
+  }, [tableCode]);
 
   // Cooldown after a successful call — mirrors the server's own rate limit
   // (3 per 2 min) so the button doesn't invite a spam-tap the API would just
@@ -298,7 +301,7 @@ export default function Menu() {
     setCallState('calling');
     setCallError('');
     try {
-      await api.callServer(tableId);
+      await api.callServer(tableCode);
       setCallState('called');
       setCooldown(45);
     } catch (e) {
@@ -357,18 +360,20 @@ export default function Menu() {
         <div className="brand">
           Vijay's <span>Food Politics</span>
         </div>
-        <div className="brand-bar-right">
-          <div className="table-tag">Table {tableId}</div>
-          <button
-            className={`call-server-btn ${callState}`}
-            disabled={callState !== 'idle'}
-            onClick={callServer}
-          >
-            {callState === 'calling' && 'Calling…'}
-            {callState === 'called' && `✓ Server notified (${cooldown}s)`}
-            {callState === 'idle' && '🔔 Call server'}
-          </button>
-        </div>
+        {tableId && (
+          <div className="brand-bar-right">
+            <div className="table-tag">Table {tableId}</div>
+            <button
+              className={`call-server-btn ${callState}`}
+              disabled={callState !== 'idle'}
+              onClick={callServer}
+            >
+              {callState === 'calling' && 'Calling…'}
+              {callState === 'called' && `✓ Server notified (${cooldown}s)`}
+              {callState === 'idle' && '🔔 Call server'}
+            </button>
+          </div>
+        )}
       </div>
       {callError && (
         <div className="error-banner" style={{ margin: '0.6rem 1.25rem 0' }}>
@@ -488,6 +493,7 @@ export default function Menu() {
           cart={cart}
           setCart={setCart}
           tableId={tableId}
+          tableCode={tableCode}
           onClose={() => setCartOpen(false)}
           onOrderPlaced={(orderId, accessToken) =>
             navigate(`/order/${orderId}?t=${encodeURIComponent(accessToken)}`)

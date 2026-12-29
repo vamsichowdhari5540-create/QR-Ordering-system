@@ -9,7 +9,7 @@ const STAFF_PREFIXES = ['/admin', '/server', '/kitchen'];
 let registered = false;
 
 // Only ever registers the service worker once a staff route is actually
-// visited — a customer's phone only ever hits /t/:tableId, so it never
+// visited — a customer's phone only ever hits /t/:tableCode, so it never
 // registers the SW and never sees an install prompt for this app.
 export default function PwaRegister() {
   const location = useLocation();

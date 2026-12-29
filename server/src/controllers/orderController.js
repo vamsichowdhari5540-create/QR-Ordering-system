@@ -2,7 +2,8 @@ const orderModel = require('../models/orderModel');
 const { emitNewOrder } = require('../sockets');
 
 async function createOrder(req, res) {
-  const { tableId, customer, items } = req.body;
+  const { customer, items } = req.body;
+  const tableId = req.table.id;
 
   try {
     const order = await orderModel.createOrder({ tableId, customer, items });

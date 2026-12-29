@@ -30,15 +30,14 @@ const loginLimiter = limiter({
 // address that a full restaurant stays under but a script does not. The
 // per-address one runs first, so it also bounds how many keys can be created.
 
-// Number() so that 3, "3" and "03" are the same table.
-const perTable = (value) => (req) => `${clientIp(req)}|table:${Number(value(req))}`;
+const perTable = (code) => (req) => `${clientIp(req)}|table:${code(req)}`;
 
 const orderCreateLimiter = [
   limiter({ minutes: 5, max: 150, error: 'Too many orders from this network, slow down' }),
   limiter({
     minutes: 5,
     max: 20,
-    key: perTable((req) => req.body?.tableId),
+    key: perTable((req) => req.body?.tableCode),
     error: 'Too many orders from this table, slow down',
   }),
 ];
@@ -50,10 +49,13 @@ const callServerLimiter = [
   limiter({
     minutes: 2,
     max: 3,
-    key: perTable((req) => req.params.tableId),
+    key: perTable((req) => req.params.code),
     error: 'Already called — the server has been notified',
   }),
 ];
+
+// Opened once per scan or page refresh.
+const tableLookupLimiter = limiter({ minutes: 5, max: 1000, error: 'Too many requests, slow down' });
 
 // The order-status page polls every 4s while open, about 75 requests per
 // 5 minutes. The per-address limit leaves room for 80 phones doing that at
@@ -68,4 +70,10 @@ const orderLookupLimiter = [
   }),
 ];
 
-module.exports = { loginLimiter, orderCreateLimiter, callServerLimiter, orderLookupLimiter };
+module.exports = {
+  loginLimiter,
+  orderCreateLimiter,
+  callServerLimiter,
+  tableLookupLimiter,
+  orderLookupLimiter,
+};

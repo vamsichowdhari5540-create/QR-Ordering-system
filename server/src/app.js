@@ -8,7 +8,7 @@ const helmet = require('helmet');
 const authRoutes = require('./routes/authRoutes');
 const menuRoutes = require('./routes/menuRoutes');
 const orderRoutes = require('./routes/orderRoutes');
-const sessionRoutes = require('./routes/sessionRoutes');
+const tableRoutes = require('./routes/tableRoutes');
 const adminRoutes = require('./routes/adminRoutes');
 const { databaseHealth } = require('./controllers/healthController');
 
@@ -48,7 +48,7 @@ app.get('/api/health/db', databaseHealth);
 app.use('/api/auth', authRoutes);
 app.use('/api/menu', menuRoutes);
 app.use('/api/orders', orderRoutes);
-app.use('/api/sessions', sessionRoutes);
+app.use('/api/tables', tableRoutes);
 app.use('/api/admin', adminRoutes);
 
 app.use((req, res) => {
