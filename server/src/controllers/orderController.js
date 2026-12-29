@@ -1,5 +1,6 @@
 const orderModel = require('../models/orderModel');
 const { emitNewOrder } = require('../sockets');
+const { customerOrder } = require('../utils/orderViews');
 
 async function createOrder(req, res) {
   const { customer, items, requestId } = req.body;
@@ -8,7 +9,7 @@ async function createOrder(req, res) {
   try {
     const order = await orderModel.createOrder({ tableId, customer, items, requestId });
     emitNewOrder(order);
-    res.status(201).json({ success: true, order });
+    res.status(201).json({ success: true, order: customerOrder(order) });
   } catch (err) {
     if (err.name === 'OrderValidationError') {
       return res.status(err.status).json({ success: false, error: err.message });
@@ -23,7 +24,7 @@ async function createOrder(req, res) {
 async function getOrderStatus(req, res) {
   const order = await orderModel.getOrderByIdForCustomer(req.params.orderId, req.query.token);
   if (!order) return res.status(404).json({ success: false, error: 'Order not found' });
-  res.json({ success: true, order });
+  res.json({ success: true, order: customerOrder(order) });
 }
 
 module.exports = { createOrder, getOrderStatus };

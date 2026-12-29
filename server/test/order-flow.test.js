@@ -16,6 +16,7 @@ let visitor = 0;
 before(async () => {
   await applySchema();
   await lite.query('INSERT INTO restaurant_tables (id, code) VALUES ($1, $2)', [TABLE, CODE]);
+  await lite.query(`INSERT INTO admins (id, email, "passwordHash") VALUES (1, 'staff@example.test', 'x')`);
   const category = await lite.query("INSERT INTO categories (name) VALUES ('Starters') RETURNING id");
   const item = await lite.query(
     'INSERT INTO items ("categoryId", name, "basePrice") VALUES ($1, $2, 100) RETURNING id',
@@ -59,7 +60,8 @@ async function placed(fields) {
 }
 const ready = (id) => post(`/admin/kitchen/orders/${id}/ready`, 'KITCHEN');
 const served = (id, role = 'SERVER') => post(`/admin/orders/${id}/complete`, role);
-const cancel = (id) => post(`/admin/orders/${id}/cancel`, 'SERVER');
+const cancel = (id) =>
+  send('POST', `/admin/orders/${id}/cancel`, { role: 'SERVER', body: { reason: 'Changed mind' } });
 
 async function statusOf(id) {
   return (await lite.query('SELECT status FROM orders WHERE id = $1', [id])).rows[0].status;
@@ -163,7 +165,7 @@ test('a new order after the table is settled opens a new session', async () => {
   await served(first.id);
   const { customerId, sessionId } = first;
   const settled = await send('POST', `/admin/sessions/${sessionId}/settle-guest`, {
-    role: 'SERVER', body: { customerId },
+    role: 'SERVER', body: { customerId, paymentMethod: 'CASH' },
   });
   assert.equal(settled.body.tableClosed, true);
   assert.notEqual((await placed()).sessionId, sessionId);

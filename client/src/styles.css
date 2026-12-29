@@ -1165,6 +1165,85 @@ input:focus {
   cursor: not-allowed;
 }
 
+/* ---------- settling and cancelling ---------- */
+
+.settle-methods,
+.cancel-reason-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.6rem;
+  margin-bottom: 0.6rem;
+}
+
+.settle-method,
+.cancel-reason-option {
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--ink);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.settle-method {
+  padding: 0.8rem;
+  font-size: 0.95rem;
+}
+
+.settle-method.on {
+  border-color: var(--sage);
+  background: var(--sage-soft);
+  color: var(--sage);
+  box-shadow: inset 0 0 0 1px var(--sage);
+}
+
+.cancel-reason {
+  margin-top: 0.6rem;
+  padding: 0.85rem;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+  background: var(--paper);
+}
+
+.cancel-reason-title {
+  font-weight: 600;
+  font-size: 0.88rem;
+  margin-bottom: 0.6rem;
+}
+
+.cancel-reason-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.cancel-reason-option {
+  padding: 0.6rem 0.8rem;
+  font-size: 0.85rem;
+}
+
+.cancel-reason-option.on {
+  border-color: var(--chili);
+  background: var(--chili-soft);
+  color: var(--chili);
+}
+
+.cancel-reason input {
+  width: 100%;
+  margin: 0.6rem 0;
+  padding: 0.65rem 0.75rem;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-size: 1rem;
+}
+
+.cancel-reason-actions {
+  margin-bottom: 0;
+}
+
 /* Cancelling voids a guest's order — deliberately quiet until it's armed. */
 .srv-cancel-btn {
   padding: 0.7rem 0.9rem;
@@ -2146,6 +2225,12 @@ input:focus {
 
 .hist-order-guest {
   color: var(--ink-soft);
+}
+
+.hist-order-note {
+  grid-column: 1 / -1;
+  color: var(--ink-soft);
+  font-size: 0.78rem;
 }
 
 .hist-order-amount {

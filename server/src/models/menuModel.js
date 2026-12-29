@@ -51,12 +51,27 @@ async function getItemsByCategory(categoryId, { onlyAvailable = false } = {}) {
 
 async function getItemById(itemId, conn = pool) {
   const [rows] = await conn.query(
-    `SELECT id, name, basePrice, gstApplicable,
-            (outOfStockDate IS NULL OR outOfStockDate <> ${TODAY}) AS available
-     FROM items WHERE id = :itemId`,
+    `SELECT i.id, i.name, i.basePrice, i.gstApplicable,
+            (i.active AND c.active
+             AND (i.outOfStockDate IS NULL OR i.outOfStockDate <> ${TODAY})) AS available,
+            EXISTS (SELECT 1 FROM item_variants v WHERE v.itemId = i.id AND v.active) AS hasVariants
+     FROM items i JOIN categories c ON c.id = i.categoryId
+     WHERE i.id = :itemId`,
     { itemId }
   );
   return rows[0] || null;
+}
+
+// Every option a guest can pick for a dish, with the group it belongs to.
+async function getOptionsForItem(itemId, conn = pool) {
+  const [rows] = await conn.query(
+    `SELECT o.name, o.priceModifier, m.id AS modifierId, m.name AS groupName, m.type
+     FROM item_modifiers m JOIN modifier_options o ON o.modifierId = m.id
+     WHERE m.itemId = :itemId AND m.active = TRUE
+     ORDER BY m.displayOrder, o.displayOrder`,
+    { itemId }
+  );
+  return rows;
 }
 
 async function getVariantById(variantId, conn = pool) {
@@ -189,6 +204,7 @@ module.exports = {
   getItemsByCategory,
   getItemById,
   getVariantById,
+  getOptionsForItem,
   setItemAvailability,
   getFullMenuForAdmin,
   getFullMenuForCustomer,

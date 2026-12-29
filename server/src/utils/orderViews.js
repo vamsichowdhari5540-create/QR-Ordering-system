@@ -4,6 +4,12 @@ function staffOrder({ accessToken, ...order }) {
   return order;
 }
 
+// What the guest who placed an order may see: nothing about which staff member
+// handled it, or the reason staff wrote down for cancelling it.
+function customerOrder({ settledBy, cancelledBy, cancelReason, ...order }) {
+  return order;
+}
+
 // What the kitchen needs to cook an order: no guest or bill details.
 function kitchenTicket(order) {
   return {
@@ -22,4 +28,4 @@ function kitchenTicket(order) {
   };
 }
 
-module.exports = { staffOrder, kitchenTicket };
+module.exports = { staffOrder, customerOrder, kitchenTicket };

@@ -183,10 +183,24 @@ CREATE TABLE IF NOT EXISTS orders (
   "accessToken" VARCHAR(64) NULL,
   -- Chosen by the customer's phone for each cart, so a repeated tap or a retry
   -- on bad WiFi returns the first order instead of creating another.
-  "requestId" UUID NULL
+  "requestId" UUID NULL,
+  -- How the guest paid at the counter and which login took it. Bills settled
+  -- before this was recorded have paidAt but no method.
+  "paymentMethod" TEXT NULL CHECK ("paymentMethod" IN ('CASH', 'UPI')),
+  "settledBy" INT NULL REFERENCES admins(id),
+  "cancelReason" VARCHAR(200) NULL,
+  "cancelledBy" INT NULL REFERENCES admins(id),
+  "cancelledAt" TIMESTAMPTZ NULL
 );
 ALTER TABLE orders ADD COLUMN IF NOT EXISTS "accessToken" VARCHAR(64) NULL;
 ALTER TABLE orders ADD COLUMN IF NOT EXISTS "requestId" UUID NULL;
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS "paymentMethod" TEXT NULL
+  CHECK ("paymentMethod" IN ('CASH', 'UPI'));
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS "settledBy" INT NULL REFERENCES admins(id);
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS "cancelReason" VARCHAR(200) NULL;
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS "cancelledBy" INT NULL REFERENCES admins(id);
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS "cancelledAt" TIMESTAMPTZ NULL;
+CREATE INDEX IF NOT EXISTS idx_orders_paid_at ON orders ("paidAt");
 CREATE UNIQUE INDEX IF NOT EXISTS uq_orders_request_id ON orders ("requestId");
 CREATE INDEX IF NOT EXISTS idx_orders_session ON orders ("sessionId");
 CREATE INDEX IF NOT EXISTS idx_orders_table_status ON orders ("tableId", status);

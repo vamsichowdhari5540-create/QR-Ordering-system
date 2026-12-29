@@ -2,7 +2,7 @@ const crypto = require('crypto');
 const pool = require('../config/db');
 const { nextOrderId } = require('../utils/ids');
 const { calculateGst, round2 } = require('../utils/gst');
-const { getItemById, getVariantById } = require('./menuModel');
+const { getItemById, getVariantById, getOptionsForItem } = require('./menuModel');
 const { findOrCreateCustomer } = require('./customerModel');
 const sessionModel = require('./sessionModel');
 
@@ -12,6 +12,26 @@ class OrderValidationError extends Error {
     this.name = 'OrderValidationError';
     this.status = 400;
   }
+}
+
+// Checks the chosen options against the menu and adds up what they cost. The
+// phone sends option names, so a name is priced in every group that offers it,
+// exactly as the phone shows it.
+async function priceOptions(conn, item, chosen) {
+  const names = [...new Set(chosen || [])];
+  if (names.length === 0) return { names, extra: 0 };
+
+  const options = await getOptionsForItem(item.id, conn);
+  if (!names.every((name) => options.some((o) => o.name === name))) {
+    throw new OrderValidationError(`An option for ${item.name} is no longer on the menu`);
+  }
+  const picked = options.filter((o) => names.includes(o.name));
+  for (const { modifierId, groupName, type } of picked) {
+    if (type === 'RADIO' && picked.filter((o) => o.modifierId === modifierId).length > 1) {
+      throw new OrderValidationError(`Choose only one ${groupName} for ${item.name}`);
+    }
+  }
+  return { names, extra: picked.reduce((sum, o) => sum + Number(o.priceModifier), 0) };
 }
 
 // Recomputes every price from the DB — client-submitted prices/totals are never trusted.
@@ -37,7 +57,11 @@ async function priceCartItems(conn, cartItems) {
         throw new OrderValidationError(`Invalid variant for ${item.name}`);
       }
       unitPrice += Number(variant.priceModifier);
+    } else if (item.hasVariants) {
+      throw new OrderValidationError(`Choose a size for ${item.name}`);
     }
+    const options = await priceOptions(conn, item, line.modifiers);
+    unitPrice = round2(unitPrice + options.extra);
 
     const itemTotal = round2(unitPrice * quantity);
     subtotal = round2(subtotal + itemTotal);
@@ -48,7 +72,7 @@ async function priceCartItems(conn, cartItems) {
       quantity,
       variantId: variant ? variant.id : null,
       variantName: variant ? variant.name : null,
-      selectedModifiers: line.modifiers || [],
+      selectedModifiers: options.names,
       specialNotes: (line.specialNotes || '').slice(0, 500),
       itemPrice: unitPrice,
       itemTotal,
@@ -186,6 +210,16 @@ async function getOrderByIdForCustomer(orderId, token) {
   return order;
 }
 
+// Records the money for these orders. Skips any already paid, so the first
+// method and staff member on record are never overwritten.
+async function markPaid(orderIds, { paymentMethod, staffId }, conn) {
+  await conn.query(
+    `UPDATE orders SET paidAt = NOW(), paymentMethod = :paymentMethod, settledBy = :staffId
+     WHERE id IN (:orderIds) AND paidAt IS NULL`,
+    { orderIds, paymentMethod, staffId }
+  );
+}
+
 async function markKotPrinted(orderId) {
   await pool.query('UPDATE orders SET kotPrintedAt = NOW() WHERE id = :orderId', { orderId });
 }
@@ -221,7 +255,7 @@ function completeOrder(orderId) {
 
 // Guest changed their mind. Voids the order and unwinds its value from the running
 // table bill, so the session total stays honest. Anything already served is off-limits.
-async function cancelOrder(orderId) {
+async function cancelOrder(orderId, { reason = null, staffId = null } = {}) {
   const conn = await pool.getConnection();
   try {
     await conn.beginTransaction();
@@ -244,7 +278,12 @@ async function cancelOrder(orderId) {
       return { error: 'ALREADY_SERVED' };
     }
 
-    await conn.query(`UPDATE orders SET status = 'CANCELLED' WHERE id = :orderId`, { orderId });
+    await conn.query(
+      `UPDATE orders SET status = 'CANCELLED', cancelledAt = NOW(),
+         cancelReason = :reason, cancelledBy = :staffId
+       WHERE id = :orderId`,
+      { orderId, reason, staffId }
+    );
     await sessionModel.addToSessionTotals(
       order.sessionId,
       { amount: -Number(order.subtotal), tax: -Number(order.taxTotal) },
@@ -305,6 +344,7 @@ module.exports = {
   markReceiptPrinted,
   completeOrder,
   cancelOrder,
+  markPaid,
   markReady,
   getPendingOrders,
   getKitchenQueue,

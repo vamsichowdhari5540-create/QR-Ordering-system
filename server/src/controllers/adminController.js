@@ -187,9 +187,11 @@ async function settleGuest(req, res) {
       });
     }
 
-    await conn.query(`UPDATE orders SET paidAt = NOW() WHERE id IN (:ids)`, {
-      ids: guestOrders.map((o) => o.id),
-    });
+    await orderModel.markPaid(
+      guestOrders.map((o) => o.id),
+      { paymentMethod: req.body.paymentMethod, staffId: req.admin.id },
+      conn
+    );
 
     // Anyone at the table besides this guest, still unpaid and not cancelled?
     const settledIds = new Set(guestOrders.map((o) => o.id));
@@ -242,7 +244,7 @@ async function getSession(req, res) {
 
 async function closeSession(req, res) {
   const { sessionId } = req.params;
-  const { notes } = req.body;
+  const { notes, paymentMethod } = req.body;
 
   // Same lock-then-recheck as settleGuest — otherwise two near-simultaneous
   // close taps on the same table both pass the "anything unserved?" check
@@ -275,10 +277,13 @@ async function closeSession(req, res) {
     // Cancelled orders were already unwound from the session total — keep them off the bill.
     billableOrders = sessionOrders.filter((o) => o.status !== 'CANCELLED');
 
-    if (billableOrders.length > 0) {
-      await conn.query(`UPDATE orders SET paidAt = NOW() WHERE id IN (:ids) AND paidAt IS NULL`, {
-        ids: billableOrders.map((o) => o.id),
-      });
+    const unpaidIds = billableOrders.filter((o) => !o.paidAt).map((o) => o.id);
+    if (unpaidIds.length > 0) {
+      if (!paymentMethod) {
+        await conn.rollback();
+        return res.status(400).json({ success: false, error: 'Choose cash or UPI' });
+      }
+      await orderModel.markPaid(unpaidIds, { paymentMethod, staffId: req.admin.id }, conn);
     }
 
     session = await sessionModel.closeSession(sessionId, notes, conn);
@@ -350,6 +355,11 @@ async function getDayHistory(req, res) {
       taxTotal: Number(o.taxTotal),
       grandTotal: Number(o.grandTotal),
       createdAt: o.createdAt,
+      paidAt: o.paidAt,
+      paymentMethod: o.paymentMethod,
+      settledByName: o.settledByName,
+      cancelReason: o.cancelReason,
+      cancelledByName: o.cancelledByName,
     });
     if (o.status !== 'CANCELLED') visit.total += Number(o.grandTotal);
   }
@@ -410,7 +420,10 @@ const CANCEL_ERRORS = {
 };
 
 async function cancelOrder(req, res) {
-  const result = await orderModel.cancelOrder(req.params.orderId);
+  const result = await orderModel.cancelOrder(req.params.orderId, {
+    reason: req.body.reason,
+    staffId: req.admin.id,
+  });
   if (result.error) {
     const [status, message] = CANCEL_ERRORS[result.error];
     return res.status(status).json({ success: false, error: message });

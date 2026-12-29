@@ -38,16 +38,18 @@ export const api = {
     request(`/api/admin/print/receipt/${orderId}`, { method: 'POST', headers: authHeader(token) }),
   completeOrder: (token, orderId) =>
     request(`/api/admin/orders/${orderId}/complete`, { method: 'POST', headers: authHeader(token) }),
-  cancelOrder: (token, orderId) =>
-    request(`/api/admin/orders/${orderId}/cancel`, { method: 'POST', headers: authHeader(token) }),
+  cancelOrder: (token, orderId, reason) =>
+    request(`/api/admin/orders/${orderId}/cancel`, {
+      method: 'POST',
+      headers: authHeader(token),
+      body: JSON.stringify({ reason }),
+    }),
   pendingPrintJobs: (token) => request('/api/admin/print-jobs/pending', { headers: authHeader(token) }),
-  closeSession: (token, sessionId) =>
-    request(`/api/admin/sessions/${sessionId}/close`, { method: 'POST', headers: authHeader(token) }),
-  settleGuest: (token, sessionId, customerId) =>
+  settleGuest: (token, sessionId, customerId, paymentMethod) =>
     request(`/api/admin/sessions/${sessionId}/settle-guest`, {
       method: 'POST',
       headers: authHeader(token),
-      body: JSON.stringify({ customerId }),
+      body: JSON.stringify({ customerId, paymentMethod }),
     }),
   acknowledgeCall: (token, sessionId) =>
     request(`/api/admin/sessions/${sessionId}/acknowledge-call`, {

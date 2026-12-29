@@ -13,6 +13,12 @@ const ownerOnly = requireRole('OWNER');
 const floorStaff = requireRole(...FLOOR_ROLES);
 const kitchenStaff = requireRole('OWNER', 'KITCHEN');
 
+// The refresh hint is for a staff screen left open since before this was asked.
+const paymentMethod = () =>
+  body('paymentMethod')
+    .isIn(['CASH', 'UPI'])
+    .withMessage('Choose cash or UPI. If you can’t see those buttons, refresh this page.');
+
 router.get('/dashboard', floorStaff, adminController.getDashboard);
 router.get('/menu', ownerOnly, adminController.getFullMenu);
 
@@ -112,7 +118,7 @@ router.get(
 router.post(
   '/sessions/:sessionId/close',
   floorStaff,
-  [param('sessionId').isString().trim().notEmpty(), body('notes').optional().isString().isLength({ max: 1000 })],
+  [param('sessionId').isString().trim().notEmpty(), body('notes').optional().isString().isLength({ max: 1000 }), paymentMethod().optional()],
   validate,
   adminController.closeSession
 );
@@ -121,7 +127,7 @@ router.post(
 router.post(
   '/sessions/:sessionId/settle-guest',
   floorStaff,
-  [param('sessionId').isString().trim().notEmpty(), body('customerId').isInt({ min: 1 }).toInt()],
+  [param('sessionId').isString().trim().notEmpty(), body('customerId').isInt({ min: 1 }).toInt(), paymentMethod()],
   validate,
   adminController.settleGuest
 );
@@ -172,7 +178,14 @@ router.post(
 router.post(
   '/orders/:orderId/cancel',
   floorStaff,
-  [param('orderId').isString().trim().notEmpty()],
+  [
+    param('orderId').isString().trim().notEmpty(),
+    body('reason', 'Give a reason for cancelling. If you can’t see where, refresh this page.')
+      .isString()
+      .bail()
+      .trim()
+      .isLength({ min: 1, max: 200 }),
+  ],
   validate,
   adminController.cancelOrder
 );

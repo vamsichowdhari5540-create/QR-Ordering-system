@@ -43,10 +43,10 @@ const COLUMNS = [
   { key: 'time', label: 'TIME', width: 52 },
   { key: 'id', label: 'ORDER ID', width: 100 },
   { key: 'table', label: 'TABLE', width: 40 },
-  { key: 'guest', label: 'GUEST', width: 108 },
-  { key: 'status', label: 'STATUS', width: 62 },
+  { key: 'guest', label: 'GUEST', width: 90 },
+  { key: 'status', label: 'STATUS', width: 80 },
   { key: 'amount', label: 'AMOUNT', width: 76, align: 'right' },
-  { key: 'balance', label: 'BALANCE', width: 77, align: 'right' },
+  { key: 'balance', label: 'RUNNING', width: 77, align: 'right' },
 ];
 
 // The statuses ledgerModel.getDaySummary counts as revenue.
@@ -55,10 +55,20 @@ const BILLABLE = new Set(['CONFIRMED', 'READY', 'COMPLETED']);
 const STATUS_LABEL = {
   CONFIRMED: 'In kitchen',
   READY: 'Ready',
-  COMPLETED: 'Served',
   CANCELLED: 'Cancelled',
   PENDING: 'Pending',
 };
+
+const METHOD_LABEL = { CASH: 'Cash', UPI: 'UPI' };
+
+// Once served, what matters on a statement is whether and how it was paid.
+function statusLabel(order) {
+  if (order.status !== 'CANCELLED' && order.paidAt) {
+    return order.paymentMethod ? `Paid ${METHOD_LABEL[order.paymentMethod]}` : 'Paid';
+  }
+  if (order.status === 'COMPLETED') return 'Not paid';
+  return STATUS_LABEL[order.status] || order.status;
+}
 
 function drawRow(doc, x, y, cells, { bold = false, color = INK, size = 9 } = {}) {
   doc.font(bold ? FONT_BOLD : FONT).fontSize(size).fillColor(color);
@@ -96,7 +106,7 @@ function buildDayStatement({ date, summary, orders, restaurantName = "Vijay's FO
   // Oldest first — a statement reads forwards.
   const rows = [...orders].sort((a, b) => new Date(a.createdAt) - new Date(b.createdAt));
   // Must match ledgerModel.getDaySummary exactly, or the closing balance would
-  // disagree with the "total collected" figure printed above it.
+  // disagree with the "total sales" figure printed above it.
   const countsTowardBalance = (o) => BILLABLE.has(o.status);
   const voided = rows.filter((o) => !countsTowardBalance(o));
   const counted = rows.filter(countsTowardBalance);
@@ -117,8 +127,8 @@ function buildDayStatement({ date, summary, orders, restaurantName = "Vijay's FO
   doc.rect(x, y, 515, 66).fillAndStroke('#fdfdfb', RULE);
 
   const cells = [
-    ['Total collected', money(summary.totalRevenue), true],
-    ['Of which tax (CGST+SGST)', money(summary.totalTax), false],
+    ['Total sales', money(summary.totalRevenue), true],
+    ['Of which GST', money(summary.totalTax), false],
     ['Orders billed', String(counted.length), false],
     ['Orders cancelled', String(voided.length), false],
     ['Tables served', String(tables), false],
@@ -140,7 +150,24 @@ function buildDayStatement({ date, summary, orders, restaurantName = "Vijay's FO
     cx += colWidth;
   }
 
-  y += 88;
+  y += 80;
+
+  // ---- money received ------------------------------------------------------
+  const { cash, upi, unrecorded, unpaid } = summary.payments;
+  const moneyRows = [
+    ['Cash received', cash],
+    ['UPI received', upi],
+    ...(unrecorded > 0 ? [['Received, method not recorded', unrecorded]] : []),
+    ['Not paid yet', unpaid],
+  ];
+  doc.font(FONT_BOLD).fontSize(8).fillColor(SOFT).text('MONEY RECEIVED ON THIS DAY', x, y);
+  y += 15;
+  for (const [label, value] of moneyRows) {
+    doc.font(FONT).fontSize(9).fillColor(INK).text(label, x, y, { width: 200, lineBreak: false });
+    doc.font(FONT_BOLD).text(money(value), x + 200, y, { width: 90, align: 'right', lineBreak: false });
+    y += 14;
+  }
+  y += 14;
 
   // ---- transactions -------------------------------------------------------
   doc.font(FONT_BOLD).fontSize(8).fillColor(SOFT).text('TRANSACTIONS', x, y);
@@ -173,7 +200,7 @@ function buildDayStatement({ date, summary, orders, restaurantName = "Vijay's FO
         id: order.id,
         table: String(order.tableId),
         guest: order.customerName,
-        status: STATUS_LABEL[order.status] || order.status,
+        status: statusLabel(order),
         amount: isVoid ? `(${money(order.grandTotal)})` : money(order.grandTotal),
         balance: isVoid ? '—' : money(balance),
       },
@@ -191,7 +218,7 @@ function buildDayStatement({ date, summary, orders, restaurantName = "Vijay's FO
   }
   y += 8;
   doc.rect(x + 275, y, 240, 30).fillAndStroke('#fdf4f0', CHILI);
-  doc.font(FONT_BOLD).fontSize(8).fillColor(SOFT).text('CLOSING BALANCE', x + 287, y + 6);
+  doc.font(FONT_BOLD).fontSize(8).fillColor(SOFT).text('TOTAL SALES', x + 287, y + 6);
   doc.font(FONT_BOLD).fontSize(13).fillColor(CHILI).text(money(balance), x + 287, y + 6, {
     width: 216,
     align: 'right',

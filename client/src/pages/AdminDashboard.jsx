@@ -2,6 +2,8 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, Link } from 'react-router-dom';
 import { api } from '../api.js';
 import Spinner from '../components/Spinner.jsx';
+import SettleBill, { methodLabel } from '../components/SettleBill.jsx';
+import CancelReason from '../components/CancelReason.jsx';
 import { roleHome } from '../roleHome.js';
 import { useInstallPrompt } from '../useInstallPrompt.js';
 import { useBackGuard } from '../hooks/useBackGuard.js';
@@ -61,6 +63,12 @@ function FreeTableCard({ tableId }) {
   );
 }
 
+// "Paid · Cash", or both when a guest paid for two rounds differently.
+function paidLabel(orders) {
+  const methods = [...new Set(orders.map((o) => methodLabel(o.paymentMethod)).filter(Boolean))];
+  return ['Paid', methods.join(' + ')].filter(Boolean).join(' · ');
+}
+
 function LedgerPanel({ session, token, onClose, onChanged }) {
   const [orders, setOrders] = useState(null);
   const [error, setError] = useState('');
@@ -113,10 +121,10 @@ function LedgerPanel({ session, token, onClose, onChanged }) {
     }
   }
 
-  async function settleGuest(customerId) {
+  async function settleGuest(customerId, paymentMethod) {
     setBusy(`settle-${customerId}`);
     try {
-      const { tableClosed } = await api.settleGuest(token, session.id, customerId);
+      const { tableClosed } = await api.settleGuest(token, session.id, customerId, paymentMethod);
       onChanged();
       if (tableClosed) {
         onClose();
@@ -152,6 +160,7 @@ function LedgerPanel({ session, token, onClose, onChanged }) {
         subtotal,
         tax,
         grandTotal: subtotal + tax,
+        due: guestOrders.reduce((s, o) => s + (o.paidAt ? 0 : Number(o.grandTotal)), 0),
         allServed: guestOrders.every((o) => o.status === 'COMPLETED'),
         allPaid: guestOrders.every((o) => o.paidAt),
       };
@@ -208,7 +217,7 @@ function LedgerPanel({ session, token, onClose, onChanged }) {
               <div className="ledger-guest-block" key={group.customerId}>
                 <div className="ledger-section-title guest">
                   <span>{group.customerName}</span>
-                  {group.allPaid && <span className="ledger-guest-paid">Paid</span>}
+                  {group.allPaid && <span className="ledger-guest-paid">{paidLabel(group.orders)}</span>}
                 </div>
 
                 <div className="ledger-orders">
@@ -229,7 +238,16 @@ function LedgerPanel({ session, token, onClose, onChanged }) {
                           <div className="ledger-item-price">{money(item.itemTotal)}</div>
                         </div>
                       ))}
-                      {order.status !== 'COMPLETED' && (
+                      {order.status !== 'COMPLETED' && confirmCancel === order.id && (
+                        <CancelReason
+                          busy={busy === `cancel-${order.id}`}
+                          onBack={() => setConfirmCancel(null)}
+                          onCancel={(reason) =>
+                            withBusy(`cancel-${order.id}`, () => api.cancelOrder(token, order.id, reason))
+                          }
+                        />
+                      )}
+                      {order.status !== 'COMPLETED' && confirmCancel !== order.id && (
                         <div className="ledger-order-actions">
                           <span className="ledger-order-tag">
                             {order.id} · {order.status === 'READY' ? 'Ready' : 'Preparing'}
@@ -248,19 +266,9 @@ function LedgerPanel({ session, token, onClose, onChanged }) {
                           >
                             Served
                           </button>
-                          {confirmCancel === order.id ? (
-                            <button
-                              className="chip-btn danger"
-                              disabled={busy === `cancel-${order.id}`}
-                              onClick={() => withBusy(`cancel-${order.id}`, () => api.cancelOrder(token, order.id))}
-                            >
-                              {busy === `cancel-${order.id}` ? 'Cancelling…' : 'Confirm cancel'}
-                            </button>
-                          ) : (
-                            <button className="chip-btn danger" onClick={() => setConfirmCancel(order.id)}>
-                              Cancel
-                            </button>
-                          )}
+                          <button className="chip-btn danger" onClick={() => setConfirmCancel(order.id)}>
+                            Cancel
+                          </button>
                         </div>
                       )}
                     </div>
@@ -272,20 +280,22 @@ function LedgerPanel({ session, token, onClose, onChanged }) {
                     <span>{group.customerName}'s total</span>
                     <span>{money(group.grandTotal)}</span>
                   </div>
+                  {!group.allPaid && group.due !== group.grandTotal && (
+                    <div className="ledger-total-row">
+                      <span>Already paid {money(group.grandTotal - group.due)} · still to pay</span>
+                      <span>{money(group.due)}</span>
+                    </div>
+                  )}
                 </div>
 
                 {!group.allPaid && (
-                  <button
-                    className="ledger-settle-btn"
-                    disabled={busy === `settle-${group.customerId}` || !group.allServed}
-                    onClick={() => settleGuest(group.customerId)}
-                  >
-                    {busy === `settle-${group.customerId}`
-                      ? 'Settling…'
-                      : !group.allServed
-                      ? 'Still being served'
-                      : `Paid — settle ${group.customerName}`}
-                  </button>
+                  <SettleBill
+                    guest={group.customerName}
+                    amount={money(group.due)}
+                    ready={group.allServed}
+                    busy={busy === `settle-${group.customerId}`}
+                    onSettle={(method) => settleGuest(group.customerId, method)}
+                  />
                 )}
               </div>
             ))}
@@ -450,8 +460,11 @@ export default function AdminDashboard() {
           <span className="statbar-value">{cookingCount}</span>
         </div>
         <Link to="/admin/history" className="statbar-item link">
-          <span className="statbar-label">Today's revenue</span>
-          <span className="statbar-value">{money(data.dayRevenue)}</span>
+          <span className="statbar-label">Received today</span>
+          <span className="statbar-value">{money(data.dayStats?.payments?.received ?? 0)}</span>
+          <span className="statbar-hint">
+            {money(data.dayStats?.payments?.unpaid ?? 0)} not paid yet
+          </span>
           <span className="statbar-hint">View day book →</span>
         </Link>
       </div>

@@ -24,6 +24,27 @@ async function getDaySummary(date) {
     params
   );
 
+  // Money is counted on the day it was handed over, so it can be checked against
+  // the cash drawer and the UPI app. Sales above are counted on the day ordered,
+  // so the two differ when a guest orders before midnight and pays after.
+  const [[received]] = await pool.query(
+    `SELECT
+      COALESCE(SUM(grandTotal) FILTER (WHERE paymentMethod = 'CASH'), 0) AS cash,
+      COALESCE(SUM(grandTotal) FILTER (WHERE paymentMethod = 'UPI'), 0) AS upi,
+      COALESCE(SUM(grandTotal) FILTER (WHERE paymentMethod IS NULL), 0) AS unrecorded,
+      COALESCE(SUM(grandTotal), 0) AS received
+     FROM orders
+     WHERE ${localDate('paidAt')} = ${dateExpr} AND status <> 'CANCELLED'`,
+    params
+  );
+  const [[owed]] = await pool.query(
+    `SELECT COALESCE(SUM(grandTotal), 0) AS unpaid
+     FROM orders
+     WHERE ${ORDER_DATE} = ${dateExpr} AND paidAt IS NULL
+       AND status IN ('CONFIRMED', 'READY', 'COMPLETED')`,
+    params
+  );
+
   const [byCategory] = await pool.query(
     `SELECT c.name AS category, SUM(oi.quantity) AS quantity, SUM(oi.itemTotal) AS revenue
      FROM order_items oi
@@ -39,6 +60,7 @@ async function getDaySummary(date) {
 
   return {
     ...totals[0],
+    payments: { ...received, ...owed },
     breakdown: { byCategory },
   };
 }
@@ -52,9 +74,14 @@ async function getDayOrders(date) {
   const [rows] = await pool.query(
     `SELECT o.id, o.sessionId, o.tableId, o.customerName, o.status,
             o.subtotal, o.taxTotal, o.grandTotal, o.createdAt, o.completedAt,
+            o.paidAt, o.paymentMethod, o.cancelReason,
+            COALESCE(settler.name, settler.email) AS settledByName,
+            COALESCE(canceller.name, canceller.email) AS cancelledByName,
             s.status AS sessionStatus, s.openedAt, s.closedAt
      FROM orders o
      JOIN table_sessions s ON s.id = o.sessionId
+     LEFT JOIN admins settler ON settler.id = o.settledBy
+     LEFT JOIN admins canceller ON canceller.id = o.cancelledBy
      WHERE ${localDate('o.createdAt')} = ${dateExpr}
      ORDER BY o.createdAt DESC`,
     params

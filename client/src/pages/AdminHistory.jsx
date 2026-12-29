@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { api } from '../api.js';
 import Spinner from '../components/Spinner.jsx';
+import { methodLabel } from '../components/SettleBill.jsx';
 import { roleHome } from '../roleHome.js';
 
 function money(n) {
@@ -23,6 +24,20 @@ const ORDER_TAG = {
   COMPLETED: 'Served',
   CANCELLED: 'Cancelled',
 };
+
+// The line under an order: who took the money or cancelled it, and how or why.
+function orderNote(o) {
+  if (o.status === 'CANCELLED') {
+    return [o.cancelReason, o.cancelledByName && `cancelled by ${o.cancelledByName}`]
+      .filter(Boolean)
+      .join(' · ');
+  }
+  if (!o.paidAt) return 'Not paid yet';
+  const how = methodLabel(o.paymentMethod);
+  return [how ? `Paid by ${how}` : 'Paid, method not recorded', o.settledByName && `taken by ${o.settledByName}`]
+    .filter(Boolean)
+    .join(' · ');
+}
 
 function Visit({ visit }) {
   const [open, setOpen] = useState(false);
@@ -58,6 +73,7 @@ function Visit({ visit }) {
                 {ORDER_TAG[o.status] || o.status}
               </span>
               <span className="hist-order-amount">{money(o.grandTotal)}</span>
+              {orderNote(o) && <span className="hist-order-note">{orderNote(o)}</span>}
             </div>
           ))}
         </div>
@@ -117,6 +133,7 @@ export default function AdminHistory() {
 
   const isToday = date === todayStr();
   const summary = data?.summary;
+  const pay = summary?.payments || { cash: 0, upi: 0, unrecorded: 0, received: 0, unpaid: 0 };
   const topCategory = summary?.breakdown?.byCategory?.[0];
 
   return (
@@ -172,7 +189,20 @@ export default function AdminHistory() {
         <>
           <div className="hist-cards">
             <div className="hist-card money">
-              <span className="hist-card-label">Total money of the day</span>
+              <span className="hist-card-label">Money received</span>
+              <span className="hist-card-value">{money(pay.received)}</span>
+              <span className="hist-card-sub">
+                Cash {money(pay.cash)} · UPI {money(pay.upi)}
+                {pay.unrecorded > 0 && ` · ${money(pay.unrecorded)} method not recorded`}
+              </span>
+            </div>
+            <div className="hist-card">
+              <span className="hist-card-label">Not paid yet</span>
+              <span className="hist-card-value">{money(pay.unpaid)}</span>
+              <span className="hist-card-sub">from orders taken this day</span>
+            </div>
+            <div className="hist-card">
+              <span className="hist-card-label">Total sales</span>
               <span className="hist-card-value">{money(summary.totalRevenue)}</span>
               <span className="hist-card-sub">incl. {money(summary.totalTax)} tax</span>
             </div>
@@ -201,7 +231,7 @@ export default function AdminHistory() {
 
           {summary.breakdown.byCategory.length > 0 && (
             <div className="hist-section">
-              <div className="hist-section-title">Where the money came from</div>
+              <div className="hist-section-title">What sold</div>
               <div className="hist-bars">
                 {summary.breakdown.byCategory.map((c) => (
                   <div className="hist-bar-row" key={c.category}>

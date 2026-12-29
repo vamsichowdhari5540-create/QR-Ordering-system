@@ -2,6 +2,8 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { api } from '../api.js';
 import Spinner from '../components/Spinner.jsx';
+import SettleBill, { methodLabel } from '../components/SettleBill.jsx';
+import CancelReason from '../components/CancelReason.jsx';
 import { roleHome } from '../roleHome.js';
 import { useInstallPrompt } from '../useInstallPrompt.js';
 import { useBackGuard } from '../hooks/useBackGuard.js';
@@ -75,6 +77,12 @@ const STATUS_TAG = {
   COMPLETED: 'Served',
 };
 
+// "Paid · Cash", or both when a guest paid for two rounds differently.
+function paidLabel(orders) {
+  const methods = [...new Set(orders.map((o) => methodLabel(o.paymentMethod)).filter(Boolean))];
+  return ['Paid', methods.join(' + ')].filter(Boolean).join(' · ');
+}
+
 function ServePanel({ session, token, onClose, onChanged }) {
   const [orders, setOrders] = useState(null);
   const [error, setError] = useState('');
@@ -127,10 +135,10 @@ function ServePanel({ session, token, onClose, onChanged }) {
     }
   }
 
-  async function settleGuest(customerId) {
+  async function settleGuest(customerId, paymentMethod) {
     setBusy(`settle-${customerId}`);
     try {
-      const { tableClosed } = await api.settleGuest(token, session.id, customerId);
+      const { tableClosed } = await api.settleGuest(token, session.id, customerId, paymentMethod);
       onChanged();
       if (tableClosed) {
         onClose();
@@ -170,6 +178,7 @@ function ServePanel({ session, token, onClose, onChanged }) {
   }
   for (const group of guestGroups) {
     group.grandTotal = group.orders.reduce((s, o) => s + Number(o.grandTotal), 0);
+    group.due = group.orders.reduce((s, o) => s + (o.paidAt ? 0 : Number(o.grandTotal)), 0);
     group.allServed = group.orders.every((o) => o.status === 'COMPLETED');
     group.allPaid = group.orders.every((o) => o.paidAt);
   }
@@ -216,7 +225,7 @@ function ServePanel({ session, token, onClose, onChanged }) {
           <div className="ledger-guest-block" key={group.customerId}>
             <div className="ledger-section-title guest">
               <span>{group.customerName}</span>
-              {group.allPaid && <span className="ledger-guest-paid">Paid</span>}
+              {group.allPaid && <span className="ledger-guest-paid">{paidLabel(group.orders)}</span>}
             </div>
 
             {group.orders.map((order) => (
@@ -255,7 +264,16 @@ function ServePanel({ session, token, onClose, onChanged }) {
                   ))}
                 </div>
 
-                {order.status !== 'COMPLETED' && (
+                {order.status !== 'COMPLETED' && confirmCancel === order.id && (
+                  <CancelReason
+                    busy={busy === `cancel-${order.id}`}
+                    onBack={() => setConfirmCancel(null)}
+                    onCancel={(reason) =>
+                      act(`cancel-${order.id}`, () => api.cancelOrder(token, order.id, reason))
+                    }
+                  />
+                )}
+                {order.status !== 'COMPLETED' && confirmCancel !== order.id && (
                   <div className="srv-actions">
                     <button
                       className="srv-serve-btn"
@@ -269,19 +287,9 @@ function ServePanel({ session, token, onClose, onChanged }) {
                         : 'Waiting on kitchen'}
                     </button>
 
-                    {confirmCancel === order.id ? (
-                      <button
-                        className="srv-cancel-btn confirm"
-                        disabled={busy === `cancel-${order.id}`}
-                        onClick={() => act(`cancel-${order.id}`, () => api.cancelOrder(token, order.id))}
-                      >
-                        {busy === `cancel-${order.id}` ? 'Cancelling…' : 'Tap again to confirm'}
-                      </button>
-                    ) : (
-                      <button className="srv-cancel-btn" onClick={() => setConfirmCancel(order.id)}>
-                        Cancel order
-                      </button>
-                    )}
+                    <button className="srv-cancel-btn" onClick={() => setConfirmCancel(order.id)}>
+                      Cancel order
+                    </button>
                   </div>
                 )}
               </div>
@@ -292,20 +300,22 @@ function ServePanel({ session, token, onClose, onChanged }) {
                 <span>{group.customerName}'s total</span>
                 <span>{money(group.grandTotal)}</span>
               </div>
+              {!group.allPaid && group.due !== group.grandTotal && (
+                <div className="ledger-total-row">
+                  <span>Already paid {money(group.grandTotal - group.due)} · still to pay</span>
+                  <span>{money(group.due)}</span>
+                </div>
+              )}
             </div>
 
             {!group.allPaid && (
-              <button
-                className="ledger-settle-btn"
-                disabled={busy === `settle-${group.customerId}` || !group.allServed}
-                onClick={() => settleGuest(group.customerId)}
-              >
-                {busy === `settle-${group.customerId}`
-                  ? 'Settling…'
-                  : !group.allServed
-                  ? 'Still being served'
-                  : `Paid — settle ${group.customerName}`}
-              </button>
+              <SettleBill
+                guest={group.customerName}
+                amount={money(group.due)}
+                ready={group.allServed}
+                busy={busy === `settle-${group.customerId}`}
+                onSettle={(method) => settleGuest(group.customerId, method)}
+              />
             )}
           </div>
         ))}
