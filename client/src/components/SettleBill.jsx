@@ -1,16 +1,12 @@
 import React, { useState } from 'react';
+import PaymentChoice, { NO_CHOICE, readChoice } from './PaymentChoice.jsx';
 
-const METHODS = [
-  ['CASH', 'Cash'],
-  ['UPI', 'UPI'],
-];
-
-export const methodLabel = (method) => METHODS.find(([key]) => key === method)?.[1] || null;
+const money = (n) => `₹${Number(n).toFixed(2)}`;
 
 // Two steps on purpose: settling clears the table, so one stray tap shouldn't do
 // it or record the wrong method.
 export default function SettleBill({ guest, amount, ready, busy, onSettle }) {
-  const [method, setMethod] = useState(null);
+  const [choice, setChoice] = useState(NO_CHOICE);
 
   if (!ready) {
     return (
@@ -19,27 +15,28 @@ export default function SettleBill({ guest, amount, ready, busy, onSettle }) {
       </button>
     );
   }
+  const { ready: chosen, text, payment } = readChoice(choice, amount);
+  function label() {
+    if (busy) return 'Settling…';
+    if (!choice.method) return `Choose how ${guest} paid`;
+    if (!chosen) return `Enter the cash part, less than ${money(amount)}`;
+    return choice.method === 'SPLIT' ? `Received ${text} — settle` : `Received ${money(amount)} ${text} — settle`;
+  }
   return (
     <div className="settle">
-      <div className="settle-methods" role="group" aria-label={`How ${guest} paid`}>
-        {METHODS.map(([key, label]) => (
-          <button
-            key={key}
-            className={`settle-method ${method === key ? 'on' : ''}`}
-            aria-pressed={method === key}
-            disabled={busy}
-            onClick={() => setMethod(key)}
-          >
-            {label}
-          </button>
-        ))}
-      </div>
-      <button className="ledger-settle-btn" disabled={busy || !method} onClick={() => onSettle(method)}>
-        {busy
-          ? 'Settling…'
-          : method
-          ? `Received ${amount} by ${methodLabel(method)} — settle`
-          : `Choose how ${guest} paid`}
+      <PaymentChoice
+        label={`How ${guest} paid`}
+        amount={amount}
+        choice={choice}
+        onChange={setChoice}
+        disabled={busy}
+      />
+      <button
+        className="ledger-settle-btn"
+        disabled={busy || !chosen}
+        onClick={() => onSettle({ ...payment, amount: Math.round(amount * 100) / 100 })}
+      >
+        {label()}
       </button>
     </div>
   );

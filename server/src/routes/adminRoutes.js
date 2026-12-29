@@ -16,8 +16,15 @@ const kitchenStaff = requireRole('OWNER', 'KITCHEN');
 // The refresh hint is for a staff screen left open since before this was asked.
 const paymentMethod = () =>
   body('paymentMethod')
-    .isIn(['CASH', 'UPI'])
+    .isIn(['CASH', 'UPI', 'SPLIT'])
     .withMessage('Choose cash or UPI. If you can’t see those buttons, refresh this page.');
+
+// The cash in a part cash, part UPI payment.
+const cashPart = () =>
+  body('cashAmount', 'The cash part must be more than zero and less than the bill')
+    .optional()
+    .isFloat({ min: 0.01, max: 9999999 })
+    .toFloat();
 
 router.get('/dashboard', floorStaff, adminController.getDashboard);
 router.get('/menu', ownerOnly, adminController.getFullMenu);
@@ -118,7 +125,7 @@ router.get(
 router.post(
   '/sessions/:sessionId/close',
   floorStaff,
-  [param('sessionId').isString().trim().notEmpty(), body('notes').optional().isString().isLength({ max: 1000 }), paymentMethod().optional()],
+  [param('sessionId').isString().trim().notEmpty(), body('notes').optional().isString().isLength({ max: 1000 }), paymentMethod().optional(), cashPart()],
   validate,
   adminController.closeSession
 );
@@ -127,7 +134,13 @@ router.post(
 router.post(
   '/sessions/:sessionId/settle-guest',
   floorStaff,
-  [param('sessionId').isString().trim().notEmpty(), body('customerId').isInt({ min: 1 }).toInt(), paymentMethod()],
+  [
+    param('sessionId').isString().trim().notEmpty(),
+    body('customerId').isInt({ min: 1 }).toInt(),
+    paymentMethod(),
+    cashPart(),
+    body('amount').optional().isFloat({ min: 0 }).toFloat(),
+  ],
   validate,
   adminController.settleGuest
 );
@@ -211,7 +224,7 @@ router.post(
 router.post(
   '/orders/:orderId/payment-method',
   ownerOnly,
-  [param('orderId').isString().trim().notEmpty(), paymentMethod()],
+  [param('orderId').isString().trim().notEmpty(), paymentMethod(), cashPart()],
   validate,
   adminController.correctPaymentMethod
 );

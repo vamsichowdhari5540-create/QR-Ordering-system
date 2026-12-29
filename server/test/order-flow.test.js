@@ -179,6 +179,15 @@ test('the database refuses a second open session for a table', async () => {
   );
 });
 
+test('two sessions opened in the same millisecond do not clash', async (t) => {
+  t.mock.method(Date, 'now', () => 1800000000000);
+  for (let i = 0; i < 2; i += 1) {
+    await sessionModel.requestServerCall(TABLE);
+    await lite.exec("UPDATE table_sessions SET status = 'CLOSED'");
+  }
+  assert.equal((await sessions()).length, 2);
+});
+
 test('reading a table without creating one finds nothing when it is free', async () => {
   assert.equal(await sessionModel.getOpenSessionForTable(TABLE), null);
 });

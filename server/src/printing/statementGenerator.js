@@ -59,7 +59,7 @@ const STATUS_LABEL = {
   PENDING: 'Pending',
 };
 
-const METHOD_LABEL = { CASH: 'Cash', UPI: 'UPI' };
+const METHOD_LABEL = { CASH: 'Cash', UPI: 'UPI', SPLIT: 'Cash+UPI' };
 
 // Once served, what matters on a statement is whether and how it was paid.
 function statusLabel(order) {

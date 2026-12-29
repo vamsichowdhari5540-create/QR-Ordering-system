@@ -29,8 +29,8 @@ async function getDaySummary(date) {
   // so the two differ when a guest orders before midnight and pays after.
   const [[received]] = await pool.query(
     `SELECT
-      COALESCE(SUM(grandTotal) FILTER (WHERE paymentMethod = 'CASH'), 0) AS cash,
-      COALESCE(SUM(grandTotal) FILTER (WHERE paymentMethod = 'UPI'), 0) AS upi,
+      COALESCE(SUM(COALESCE(cashPaid, grandTotal)) FILTER (WHERE paymentMethod IN ('CASH', 'SPLIT')), 0) AS cash,
+      COALESCE(SUM(grandTotal - COALESCE(cashPaid, 0)) FILTER (WHERE paymentMethod IN ('UPI', 'SPLIT')), 0) AS upi,
       COALESCE(SUM(grandTotal) FILTER (WHERE paymentMethod IS NULL), 0) AS unrecorded,
       COALESCE(SUM(grandTotal), 0) AS received
      FROM orders
@@ -74,7 +74,7 @@ async function getDayOrders(date) {
   const [rows] = await pool.query(
     `SELECT o.id, o.sessionId, o.tableId, o.customerName, o.status,
             o.subtotal, o.taxTotal, o.grandTotal, o.createdAt, o.completedAt,
-            o.paidAt, o.paymentMethod, o.cancelReason,
+            o.customerId, o.paidAt, o.paymentMethod, o.cashPaid, o.cancelReason,
             COALESCE(settler.name, settler.email) AS settledByName,
             COALESCE(canceller.name, canceller.email) AS cancelledByName,
             COALESCE(corrector.name, corrector.email) AS correctedByName,

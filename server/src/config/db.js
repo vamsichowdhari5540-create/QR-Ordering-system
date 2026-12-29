@@ -50,7 +50,7 @@ const QUOTED_IDENTIFIERS = [
   'requestId', 'paymentMethod', 'settledBy', 'settledByName', 'cancelReason',
   'hasVariants', 'groupName', 'cancelledBy', 'cancelledByName', 'cancelledAt',
   'paymentCorrectedBy', 'paymentCorrectedAt', 'correctedByName',
-  'openingCash', 'takenOut', 'countedCash', 'cashReceived', 'countedBy', 'countedByName',
+  'cashPaid', 'openingCash', 'takenOut', 'countedCash', 'cashReceived', 'countedBy', 'countedByName',
 ];
 const IDENTIFIER_RE = new RegExp(`\\b(${QUOTED_IDENTIFIERS.join('|')})\\b`, 'g');
 

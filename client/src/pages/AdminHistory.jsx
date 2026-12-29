@@ -3,7 +3,7 @@ import { useNavigate, Link } from 'react-router-dom';
 import { api } from '../api.js';
 import Spinner from '../components/Spinner.jsx';
 import CashCheck from '../components/CashCheck.jsx';
-import { methodLabel } from '../components/SettleBill.jsx';
+import PaymentChoice, { NO_CHOICE, paidText, readChoice } from '../components/PaymentChoice.jsx';
 import { roleHome } from '../roleHome.js';
 
 function money(n) {
@@ -34,18 +34,25 @@ function orderNote(o) {
       .join(' · ');
   }
   if (!o.paidAt) return 'Not paid yet';
-  const how = methodLabel(o.paymentMethod);
-  return [how ? `Paid by ${how}` : 'Paid, method not recorded', o.settledByName && `taken by ${o.settledByName}`, o.correctedByName && `corrected by ${o.correctedByName}`]
+  return [paidText(o), o.settledByName && `taken by ${o.settledByName}`, o.correctedByName && `corrected by ${o.correctedByName}`]
     .filter(Boolean)
     .join(' · ');
 }
 
-// Fixing a wrong method changes the whole bill, so it asks once more first.
-function FixMethod({ order, onFix }) {
+// Fixing a wrong method changes the whole bill: everything this guest paid for
+// in the same settlement.
+function FixMethod({ order, visit, onFix }) {
   const [asking, setAsking] = useState(false);
   const [busy, setBusy] = useState(false);
-  const other = order.paymentMethod === 'CASH' ? 'UPI' : 'CASH';
+  const [choice, setChoice] = useState(NO_CHOICE);
+  const bill = visit.orders
+    .filter((o) => o.paidAt === order.paidAt && o.customerId === order.customerId)
+    .reduce((sum, o) => sum + Number(o.grandTotal), 0);
 
+  function close() {
+    setChoice(NO_CHOICE);
+    setAsking(false);
+  }
   if (!asking) {
     return (
       <button className="chip-btn" onClick={() => setAsking(true)}>
@@ -53,24 +60,32 @@ function FixMethod({ order, onFix }) {
       </button>
     );
   }
-  async function fix(method) {
+  const { ready, text, payment } = readChoice(choice, bill);
+  async function fix() {
     setBusy(true);
-    await onFix(order.id, method);
+    await onFix(order.id, payment);
     setBusy(false);
-    setAsking(false);
+    close();
   }
-  const choices = order.paymentMethod ? [other] : ['CASH', 'UPI'];
   return (
-    <span className="hist-fix">
-      {choices.map((m) => (
-        <button key={m} className="chip-btn done" disabled={busy} onClick={() => fix(m)}>
-          Change this bill to {methodLabel(m)}
+    <div className="hist-fix">
+      <strong>How was this {money(bill)} bill really paid?</strong>
+      <PaymentChoice
+        label="How the bill was really paid"
+        amount={bill}
+        choice={choice}
+        onChange={setChoice}
+        disabled={busy}
+      />
+      <div className="cash-actions">
+        <button className="chip-btn" disabled={busy} onClick={close}>
+          Keep as it is
         </button>
-      ))}
-      <button className="chip-btn" disabled={busy} onClick={() => setAsking(false)}>
-        Keep
-      </button>
-    </span>
+        <button className="chip-btn done" disabled={busy || !ready} onClick={fix}>
+          {ready ? `Change to ${text.replace(/^by /, '')}` : 'Choose how it was paid'}
+        </button>
+      </div>
+    </div>
   );
 }
 
@@ -111,7 +126,7 @@ function Visit({ visit, onFix }) {
               {orderNote(o) && (
                 <span className="hist-order-note">
                   {orderNote(o)}
-                  {o.paidAt && o.status !== 'CANCELLED' && <FixMethod order={o} onFix={onFix} />}
+                  {o.paidAt && o.status !== 'CANCELLED' && <FixMethod order={o} visit={visit} onFix={onFix} />}
                 </span>
               )}
             </div>
@@ -160,9 +175,9 @@ export default function AdminHistory() {
   }, [token, load, navigate]);
 
   // Refreshes in place, so the opened table stays open.
-  async function fixMethod(orderId, method) {
+  async function fixMethod(orderId, payment) {
     try {
-      await api.correctPaymentMethod(token, orderId, method);
+      await api.correctPaymentMethod(token, orderId, payment);
       setData(await api.dayHistory(token, date));
       setError('');
     } catch (e) {

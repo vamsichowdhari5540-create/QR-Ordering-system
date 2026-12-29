@@ -113,7 +113,7 @@ CREATE TABLE IF NOT EXISTS restaurant_tables (
 
 -- 2b. SESSIONS (table-level grouping)
 CREATE TABLE IF NOT EXISTS table_sessions (
-  id VARCHAR(64) PRIMARY KEY, -- sess_<timestamp>_<table>
+  id VARCHAR(64) PRIMARY KEY, -- sess_<timestamp>_<table>_<random>
   "tableId" INT NOT NULL,
   status TEXT DEFAULT 'OPEN' CHECK (status IN ('OPEN', 'CLOSED')),
   "totalAmount" DECIMAL(12, 2) DEFAULT 0,
@@ -186,7 +186,9 @@ CREATE TABLE IF NOT EXISTS orders (
   "requestId" UUID NULL,
   -- How the guest paid at the counter and which login took it. Bills settled
   -- before this was recorded have paidAt but no method.
-  "paymentMethod" TEXT NULL CHECK ("paymentMethod" IN ('CASH', 'UPI')),
+  -- SPLIT means part cash and part UPI: "cashPaid" is the cash, the rest is UPI.
+  "paymentMethod" TEXT NULL,
+  "cashPaid" DECIMAL(12, 2) NULL,
   "settledBy" INT NULL REFERENCES admins(id),
   "cancelReason" VARCHAR(200) NULL,
   "cancelledBy" INT NULL REFERENCES admins(id),
@@ -197,8 +199,18 @@ CREATE TABLE IF NOT EXISTS orders (
 );
 ALTER TABLE orders ADD COLUMN IF NOT EXISTS "accessToken" VARCHAR(64) NULL;
 ALTER TABLE orders ADD COLUMN IF NOT EXISTS "requestId" UUID NULL;
-ALTER TABLE orders ADD COLUMN IF NOT EXISTS "paymentMethod" TEXT NULL
-  CHECK ("paymentMethod" IN ('CASH', 'UPI'));
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS "paymentMethod" TEXT NULL;
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS "cashPaid" DECIMAL(12, 2) NULL;
+ALTER TABLE orders DROP CONSTRAINT IF EXISTS "orders_paymentMethod_check"; -- allowed only cash or UPI
+ALTER TABLE orders DROP CONSTRAINT IF EXISTS orders_payment_check;
+ALTER TABLE orders ADD CONSTRAINT orders_payment_check CHECK (
+  CASE
+    WHEN "paymentMethod" IS NULL OR "paymentMethod" IN ('CASH', 'UPI') THEN "cashPaid" IS NULL
+    WHEN "paymentMethod" = 'SPLIT' THEN
+      "cashPaid" IS NOT NULL AND "cashPaid" > 0 AND "cashPaid" < "grandTotal"
+    ELSE FALSE
+  END
+);
 ALTER TABLE orders ADD COLUMN IF NOT EXISTS "settledBy" INT NULL REFERENCES admins(id);
 ALTER TABLE orders ADD COLUMN IF NOT EXISTS "cancelReason" VARCHAR(200) NULL;
 ALTER TABLE orders ADD COLUMN IF NOT EXISTS "cancelledBy" INT NULL REFERENCES admins(id);

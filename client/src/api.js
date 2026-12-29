@@ -45,11 +45,11 @@ export const api = {
       body: JSON.stringify({ reason }),
     }),
   pendingPrintJobs: (token) => request('/api/admin/print-jobs/pending', { headers: authHeader(token) }),
-  correctPaymentMethod: (token, orderId, paymentMethod) =>
+  correctPaymentMethod: (token, orderId, payment) =>
     request(`/api/admin/orders/${orderId}/payment-method`, {
       method: 'POST',
       headers: authHeader(token),
-      body: JSON.stringify({ paymentMethod }),
+      body: JSON.stringify(payment),
     }),
   recordCashCount: (token, body) =>
     request('/api/admin/cash-counts', {
@@ -57,11 +57,11 @@ export const api = {
       headers: authHeader(token),
       body: JSON.stringify(body),
     }),
-  settleGuest: (token, sessionId, customerId, paymentMethod) =>
+  settleGuest: (token, sessionId, customerId, payment) =>
     request(`/api/admin/sessions/${sessionId}/settle-guest`, {
       method: 'POST',
       headers: authHeader(token),
-      body: JSON.stringify({ customerId, paymentMethod }),
+      body: JSON.stringify({ customerId, ...payment }),
     }),
   acknowledgeCall: (token, sessionId) =>
     request(`/api/admin/sessions/${sessionId}/acknowledge-call`, {

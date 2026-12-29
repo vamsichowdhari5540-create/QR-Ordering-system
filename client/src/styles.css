@@ -1175,6 +1175,31 @@ input:focus {
   margin-bottom: 0.6rem;
 }
 
+.settle-methods {
+  grid-template-columns: repeat(3, 1fr);
+}
+
+.settle-split {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.6rem;
+  margin-bottom: 0.6rem;
+}
+
+.settle-upi {
+  display: grid;
+  align-content: space-between;
+  gap: 0.35rem;
+  font-size: 0.85rem;
+  color: var(--ink-soft);
+}
+
+.settle-upi strong {
+  padding: 0.65rem 0;
+  font-size: 1rem;
+  color: var(--ink);
+}
+
 .settle-method,
 .cancel-reason-option {
   border: 1px solid var(--rule);
@@ -2321,9 +2346,14 @@ input:focus {
 }
 
 .hist-fix {
-  display: inline-flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
+  flex-basis: 100%;
+  max-width: 28rem;
+  display: grid;
+  gap: 0.6rem;
+  padding: 0.85rem;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+  background: var(--surface);
 }
 
 .hist-order-note {

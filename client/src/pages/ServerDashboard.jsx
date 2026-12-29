@@ -2,7 +2,8 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { api } from '../api.js';
 import Spinner from '../components/Spinner.jsx';
-import SettleBill, { methodLabel } from '../components/SettleBill.jsx';
+import SettleBill from '../components/SettleBill.jsx';
+import { paidLabel } from '../components/PaymentChoice.jsx';
 import CancelReason from '../components/CancelReason.jsx';
 import { roleHome } from '../roleHome.js';
 import { useInstallPrompt } from '../useInstallPrompt.js';
@@ -77,12 +78,6 @@ const STATUS_TAG = {
   COMPLETED: 'Served',
 };
 
-// "Paid · Cash", or both when a guest paid for two rounds differently.
-function paidLabel(orders) {
-  const methods = [...new Set(orders.map((o) => methodLabel(o.paymentMethod)).filter(Boolean))];
-  return ['Paid', methods.join(' + ')].filter(Boolean).join(' · ');
-}
-
 function ServePanel({ session, token, onClose, onChanged }) {
   const [orders, setOrders] = useState(null);
   const [error, setError] = useState('');
@@ -135,10 +130,10 @@ function ServePanel({ session, token, onClose, onChanged }) {
     }
   }
 
-  async function settleGuest(customerId, paymentMethod) {
+  async function settleGuest(customerId, payment) {
     setBusy(`settle-${customerId}`);
     try {
-      const { tableClosed } = await api.settleGuest(token, session.id, customerId, paymentMethod);
+      const { tableClosed } = await api.settleGuest(token, session.id, customerId, payment);
       onChanged();
       if (tableClosed) {
         onClose();
@@ -147,6 +142,7 @@ function ServePanel({ session, token, onClose, onChanged }) {
         setBusy(null);
       }
     } catch (e) {
+      await load(); // the bill may have changed
       setError(e.message);
       setBusy(null);
     }
@@ -311,10 +307,10 @@ function ServePanel({ session, token, onClose, onChanged }) {
             {!group.allPaid && (
               <SettleBill
                 guest={group.customerName}
-                amount={money(group.due)}
+                amount={group.due}
                 ready={group.allServed}
                 busy={busy === `settle-${group.customerId}`}
-                onSettle={(method) => settleGuest(group.customerId, method)}
+                onSettle={(payment) => settleGuest(group.customerId, payment)}
               />
             )}
           </div>

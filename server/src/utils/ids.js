@@ -1,3 +1,4 @@
+const crypto = require('crypto');
 const { TODAY } = require('./businessDay');
 
 // Order IDs: ORD-DDMM-NNN, sequence resets daily via order_sequences table.
@@ -14,9 +15,10 @@ async function nextOrderId(conn) {
   return `ORD-${dateKey}-${String(seq).padStart(3, '0')}`;
 }
 
-// Session IDs: sess_<timestamp>_<table>, unique per re-seating.
+// Session IDs: sess_<timestamp>_<table>_<random>. The random part matters when
+// two guests at a free table order in the same millisecond.
 function newSessionId(tableId) {
-  return `sess_${Date.now()}_${tableId}`;
+  return `sess_${Date.now()}_${tableId}_${crypto.randomBytes(4).toString('hex')}`;
 }
 
 module.exports = { nextOrderId, newSessionId };

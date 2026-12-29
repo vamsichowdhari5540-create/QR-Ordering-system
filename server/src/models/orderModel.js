@@ -2,6 +2,7 @@ const crypto = require('crypto');
 const pool = require('../config/db');
 const { nextOrderId } = require('../utils/ids');
 const { calculateGst, round2 } = require('../utils/gst');
+const { allocatePayment } = require('../utils/splitPayment');
 const { getItemById, getVariantById, getOptionsForItem } = require('./menuModel');
 const { findOrCreateCustomer } = require('./customerModel');
 const sessionModel = require('./sessionModel');
@@ -210,34 +211,68 @@ async function getOrderByIdForCustomer(orderId, token) {
   return order;
 }
 
+const BAD_SPLIT = 'BAD_SPLIT';
+
 // Records the money for these orders. Skips any already paid, so the first
 // method and staff member on record are never overwritten.
-async function markPaid(orderIds, { paymentMethod, staffId }, conn) {
-  await conn.query(
-    `UPDATE orders SET paidAt = NOW(), paymentMethod = :paymentMethod, settledBy = :staffId
-     WHERE id IN (:orderIds) AND paidAt IS NULL`,
-    { orderIds, paymentMethod, staffId }
-  );
+async function markPaid(orders, { paymentMethod, cashAmount, staffId }, conn) {
+  const parts = allocatePayment(orders, { paymentMethod, cashAmount });
+  if (!parts) return { error: BAD_SPLIT };
+  for (const part of parts) {
+    await conn.query(
+      `UPDATE orders SET paidAt = NOW(), paymentMethod = :paymentMethod, cashPaid = :cashPaid,
+         settledBy = :staffId
+       WHERE id = :id AND paidAt IS NULL`,
+      { ...part, staffId }
+    );
+  }
+  return {};
 }
 
 // Fixes the method on a whole bill: every order the same guest paid for in the
 // same settlement, which all carry the same paidAt. Who first took the money and
 // when stay as they were.
-async function correctPaymentMethod(orderId, { paymentMethod, staffId }) {
-  const [rows] = await pool.query('SELECT paidAt FROM orders WHERE id = :orderId', { orderId });
-  if (!rows[0]) return { error: 'NOT_FOUND' };
-  if (!rows[0].paidAt) return { error: 'NOT_PAID' };
-  await pool.query(
-    `UPDATE orders SET paymentMethod = :paymentMethod,
-       paymentCorrectedBy = :staffId, paymentCorrectedAt = NOW()
-     FROM orders bill
-     WHERE bill.id = :orderId
-       AND orders.sessionId = bill.sessionId
-       AND orders.customerId IS NOT DISTINCT FROM bill.customerId
-       AND orders.paidAt = bill.paidAt
-       AND orders.paymentMethod IS DISTINCT FROM :paymentMethod`,
-    { orderId, paymentMethod, staffId }
-  );
+async function correctPaymentMethod(orderId, { paymentMethod, cashAmount, staffId }) {
+  const conn = await pool.getConnection();
+  try {
+    await conn.beginTransaction();
+    const [rows] = await conn.query('SELECT paidAt FROM orders WHERE id = :orderId', { orderId });
+    const [bill] = await conn.query(
+      `SELECT o.id, o.grandTotal FROM orders o JOIN orders chosen ON chosen.id = :orderId
+       WHERE o.sessionId = chosen.sessionId
+         AND o.customerId IS NOT DISTINCT FROM chosen.customerId
+         AND o.paidAt = chosen.paidAt
+       ORDER BY o.createdAt, o.id
+       FOR UPDATE OF o`,
+      { orderId }
+    );
+    const parts = bill.length > 0 ? allocatePayment(bill, { paymentMethod, cashAmount }) : null;
+    let error = null;
+    if (!rows[0]) error = 'NOT_FOUND';
+    else if (!rows[0].paidAt) error = 'NOT_PAID';
+    else if (!parts) error = BAD_SPLIT;
+    if (error) {
+      await conn.rollback();
+      return { error };
+    }
+
+    for (const part of parts) {
+      await conn.query(
+        `UPDATE orders SET paymentMethod = :paymentMethod, cashPaid = :cashPaid,
+           paymentCorrectedBy = :staffId, paymentCorrectedAt = NOW()
+         WHERE id = :id
+           AND (paymentMethod IS DISTINCT FROM :paymentMethod
+                OR cashPaid IS DISTINCT FROM :cashPaid::numeric)`,
+        { ...part, staffId }
+      );
+    }
+    await conn.commit();
+  } catch (err) {
+    await conn.rollback();
+    throw err;
+  } finally {
+    conn.release();
+  }
   return { order: await getOrderById(orderId) };
 }
 

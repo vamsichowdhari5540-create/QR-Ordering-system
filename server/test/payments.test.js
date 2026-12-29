@@ -171,6 +171,95 @@ test('only a paid bill can be corrected, and only by the owner', async () => {
   assert.equal((await row(order)).paymentMethod, 'CASH');
 });
 
+// ---- part cash, part UPI (each order here is 105.00) ----
+
+const settleWith = (order, body) =>
+  send('POST', `/admin/sessions/${order.sessionId}/settle-guest`, {
+    role: 'SERVER',
+    body: { customerId: order.customerId, ...body },
+  });
+const correctWith = (order, body) =>
+  send('POST', `/admin/orders/${order.id}/payment-method`, { role: 'OWNER', body });
+const paymentsToday = async () => (await history()).summary.payments;
+
+test('a bill can be paid part in cash and part by UPI', async () => {
+  const order = await served();
+  const res = await settleWith(order, { paymentMethod: 'SPLIT', cashAmount: 40.25, amount: 105 });
+  assert.equal(res.status, 200);
+  const saved = await row(order);
+  assert.equal(saved.paymentMethod, 'SPLIT');
+  assert.equal(saved.cashPaid, 40.25);
+  const { cash, upi, received } = await paymentsToday();
+  assert.deepEqual({ cash, upi, received }, { cash: 40.25, upi: 64.75, received: 105 });
+});
+
+test('a split across several orders adds up to exactly the cash given', async () => {
+  const orders = [await served(), await served(), await served()];
+  await settleWith(orders[0], { paymentMethod: 'SPLIT', cashAmount: 150.1, amount: 315 });
+  const saved = await Promise.all(orders.map(row));
+  assert.deepEqual(saved.map((o) => [o.paymentMethod, o.cashPaid]), [
+    ['CASH', null], ['SPLIT', 45.1], ['UPI', null],
+  ]);
+  const { cash, upi } = await paymentsToday();
+  assert.deepEqual({ cash, upi }, { cash: 150.1, upi: 164.9 });
+});
+
+test('the cash part must be more than nothing and less than the bill', async () => {
+  const order = await served();
+  for (const cashAmount of [undefined, 0, -5, 105, 200, 'abc']) {
+    const res = await settleWith(order, { paymentMethod: 'SPLIT', cashAmount });
+    assert.equal(res.status, 400, String(cashAmount));
+    assert.match(res.body.error, /cash part/i);
+  }
+  assert.equal((await row(order)).paidAt, null);
+});
+
+test('a bill that changed since staff saw it is not settled', async () => {
+  const order = await served();
+  await served(); // another round arrives while the settle screen is open
+  const res = await settleWith(order, { paymentMethod: 'CASH', amount: 105 });
+  assert.equal(res.status, 409);
+  assert.match(res.body.error, /210\.00/);
+  assert.equal((await row(order)).paidAt, null);
+  assert.equal((await settleWith(order, { paymentMethod: 'CASH', amount: 210 })).status, 200);
+});
+
+test('the owner can correct a bill to a split, change the split, and undo it', async () => {
+  const first = await served();
+  const second = await served();
+  await settle(first, 'CASH');
+  await correctWith(first, { paymentMethod: 'SPLIT', cashAmount: 50 });
+  assert.equal((await paymentsToday()).cash, 50);
+  assert.equal((await row(first)).paymentCorrectedBy, staff.OWNER);
+  await correctWith(second, { paymentMethod: 'SPLIT', cashAmount: 60 });
+  assert.equal((await paymentsToday()).cash, 60);
+  await correctWith(first, { paymentMethod: 'UPI' });
+  const payments = await paymentsToday();
+  assert.equal(payments.cash, 0);
+  assert.equal(payments.upi, 210);
+  assert.equal((await row(first)).cashPaid, null);
+  assert.equal((await correctWith(first, { paymentMethod: 'SPLIT', cashAmount: 210 })).status, 400);
+});
+
+test('the database refuses a split that does not add up', async () => {
+  const order = await served();
+  for (const set of [
+    `"paymentMethod" = 'SPLIT'`,
+    `"paymentMethod" = 'CASH', "cashPaid" = 10`,
+    `"cashPaid" = 10`,
+    `"paymentMethod" = 'SPLIT', "cashPaid" = 105`,
+  ]) {
+    await assert.rejects(lite.query(`UPDATE orders SET ${set} WHERE id = $1`, [order.id]), /check/i, set);
+  }
+});
+
+test('the schema can be applied again over split payments', async () => {
+  const order = await served();
+  await settleWith(order, { paymentMethod: 'SPLIT', cashAmount: 5 });
+  await applySchema();
+  assert.equal((await row(order)).cashPaid, 5);
+});
+
 // ---- cancelling ----
 
 test('cancelling records the reason, who and when', async () => {

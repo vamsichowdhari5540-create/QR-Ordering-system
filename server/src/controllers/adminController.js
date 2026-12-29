@@ -6,6 +6,7 @@ const ledgerModel = require('../models/ledgerModel');
 const customerModel = require('../models/customerModel');
 const cashCountModel = require('../models/cashCountModel');
 const pool = require('../config/db');
+const { billTotal } = require('../utils/splitPayment');
 const { staffOrder, kitchenTicket } = require('../utils/orderViews');
 const { buildKotPayload } = require('../printing/kotGenerator');
 const { buildReceiptPayload } = require('../printing/receiptGenerator');
@@ -134,6 +135,8 @@ async function printFinalBill(session, fullOrders) {
   );
 }
 
+const BAD_SPLIT = 'The cash part must be more than zero and less than the bill';
+
 // Settles one guest's orders at a shared table without closing it for whoever
 // else is still sitting there. The table only actually clears once every
 // guest currently at it has been settled this way.
@@ -188,11 +191,27 @@ async function settleGuest(req, res) {
       });
     }
 
-    await orderModel.markPaid(
-      guestOrders.map((o) => o.id),
-      { paymentMethod: req.body.paymentMethod, staffId: req.admin.id },
+    // The amount on the staff member's screen is what they collected. If another
+    // order joined the bill since, recording it as paid would be wrong.
+    const { amount, paymentMethod, cashAmount } = req.body;
+    const due = billTotal(guestOrders);
+    if (amount !== undefined && Math.round(amount * 100) !== Math.round(due * 100)) {
+      await conn.rollback();
+      return res.status(409).json({
+        success: false,
+        error: `This bill has changed and is now ₹${due.toFixed(2)}. Check it and settle again.`,
+      });
+    }
+
+    const { error } = await orderModel.markPaid(
+      guestOrders,
+      { paymentMethod, cashAmount, staffId: req.admin.id },
       conn
     );
+    if (error) {
+      await conn.rollback();
+      return res.status(400).json({ success: false, error: BAD_SPLIT });
+    }
 
     // Anyone at the table besides this guest, still unpaid and not cancelled?
     const settledIds = new Set(guestOrders.map((o) => o.id));
@@ -245,7 +264,7 @@ async function getSession(req, res) {
 
 async function closeSession(req, res) {
   const { sessionId } = req.params;
-  const { notes, paymentMethod } = req.body;
+  const { notes, paymentMethod, cashAmount } = req.body;
 
   // Same lock-then-recheck as settleGuest — otherwise two near-simultaneous
   // close taps on the same table both pass the "anything unserved?" check
@@ -278,13 +297,21 @@ async function closeSession(req, res) {
     // Cancelled orders were already unwound from the session total — keep them off the bill.
     billableOrders = sessionOrders.filter((o) => o.status !== 'CANCELLED');
 
-    const unpaidIds = billableOrders.filter((o) => !o.paidAt).map((o) => o.id);
-    if (unpaidIds.length > 0) {
+    const unpaid = billableOrders.filter((o) => !o.paidAt);
+    if (unpaid.length > 0) {
       if (!paymentMethod) {
         await conn.rollback();
         return res.status(400).json({ success: false, error: 'Choose cash or UPI' });
       }
-      await orderModel.markPaid(unpaidIds, { paymentMethod, staffId: req.admin.id }, conn);
+      const { error } = await orderModel.markPaid(
+        unpaid,
+        { paymentMethod, cashAmount, staffId: req.admin.id },
+        conn
+      );
+      if (error) {
+        await conn.rollback();
+        return res.status(400).json({ success: false, error: BAD_SPLIT });
+      }
     }
 
     session = await sessionModel.closeSession(sessionId, notes, conn);
@@ -359,7 +386,9 @@ async function getDayHistory(req, res) {
       grandTotal: Number(o.grandTotal),
       createdAt: o.createdAt,
       paidAt: o.paidAt,
+      customerId: o.customerId,
       paymentMethod: o.paymentMethod,
+      cashPaid: o.cashPaid,
       settledByName: o.settledByName,
       cancelReason: o.cancelReason,
       cancelledByName: o.cancelledByName,
@@ -458,9 +487,11 @@ async function cancelOrder(req, res) {
 async function correctPaymentMethod(req, res) {
   const { order, error } = await orderModel.correctPaymentMethod(req.params.orderId, {
     paymentMethod: req.body.paymentMethod,
+    cashAmount: req.body.cashAmount,
     staffId: req.admin.id,
   });
   if (error === 'NOT_FOUND') return refuseMove(res, error);
+  if (error === 'BAD_SPLIT') return res.status(400).json({ success: false, error: BAD_SPLIT });
   if (error) return res.status(409).json({ success: false, error: 'That bill has not been paid yet' });
   res.json({ success: true, order: staffOrder(order) });
 }
