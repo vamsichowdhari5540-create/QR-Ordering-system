@@ -3,10 +3,11 @@ const { body, param, query } = require('express-validator');
 const adminController = require('../controllers/adminController');
 const staffController = require('../controllers/staffController');
 const { adminAuth, requireRole, FLOOR_ROLES } = require('../middleware/auth');
+const { announceChanges } = require('../middleware/announce');
 const { validate } = require('../middleware/validate');
 
 const router = express.Router();
-router.use(adminAuth);
+router.use(adminAuth, announceChanges);
 
 // Every route below names who may use it. test/staff-permissions.test.js holds
 // the full list and fails if a route is added without one.

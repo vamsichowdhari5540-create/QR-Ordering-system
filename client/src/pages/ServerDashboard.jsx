@@ -9,6 +9,7 @@ import CancelReason from '../components/CancelReason.jsx';
 import { roleHome } from '../roleHome.js';
 import { useInstallPrompt } from '../useInstallPrompt.js';
 import { useBackGuard } from '../hooks/useBackGuard.js';
+import { useLiveRefresh } from '../hooks/useLiveRefresh.js';
 
 function money(n) {
   return `₹${Number(n).toFixed(2)}`;
@@ -371,10 +372,10 @@ export default function ServerDashboard() {
       navigate(roleHome(role), { replace: true });
       return;
     }
-    load();
-    const id = setInterval(load, 5000);
-    return () => clearInterval(id);
-  }, [token, load, navigate]);
+  }, [token, navigate]);
+
+  const role = localStorage.getItem('fp_admin_role');
+  useLiveRefresh({ token, load, enabled: Boolean(token) && (role !== 'KITCHEN'), pollMs: 5000 });
 
   function logout() {
     localStorage.removeItem('fp_admin_token');

@@ -8,11 +8,14 @@ const owner = { id: 1, name: 'Owner', email: 'owner@example.test' };
 
 test('a password that is easy to guess is refused', () => {
   assert.match(passwordProblem('short1'), /at least 10/);
-  assert.match(passwordProblem('Admin12345'), /easy to guess/);
-  assert.match(passwordProblem('my-kitchen123'), /easy to guess/);
-  assert.match(passwordProblem('yemkavali2026'), /easy to guess/);
-  assert.match(passwordProblem('1234567890'), /easy to guess/);
-  assert.match(passwordProblem('aaaaaaaaaaaa'), /easy to guess/);
+  assert.match(passwordProblem('yemkavali2026'), /app's name/);
+  assert.match(passwordProblem('Yem Kavali 2026'), /app's name/);
+  assert.match(passwordProblem('food-politics-9'), /app's name/);
+  assert.match(passwordProblem('my-kitchen-987'), /"kitchen"/);
+  assert.match(passwordProblem('Admin-98765'), /"admin"/);
+  assert.match(passwordProblem('mango-12345'), /"12345"/);
+  assert.match(passwordProblem('aaaaaaaaaaaa'), /same character/);
+  assert.match(passwordProblem('ravi mango 72', 'ravi'), /login name/);
   assert.match(passwordProblem(' mango river 72'), /space/);
   assert.match(passwordProblem('ఏ'.repeat(30)), /too long/, 'bcrypt ignores all after 72 bytes');
   assert.equal(passwordProblem('mango-river-72'), null);

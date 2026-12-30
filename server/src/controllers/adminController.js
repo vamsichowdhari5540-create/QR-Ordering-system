@@ -14,8 +14,6 @@ const { buildReceiptPayload } = require('../printing/receiptGenerator');
 const { buildFinalBillPayload } = require('../printing/finalBillGenerator');
 const { buildDayStatement } = require('../printing/statementGenerator');
 const {
-  emitOrderStatusChange,
-  emitSessionClosed,
   emitItemUnavailable,
   emitItemAvailable,
 } = require('../sockets');
@@ -65,7 +63,6 @@ async function printKot(req, res) {
   await orderModel.markKotPrinted(order.id);
   if (order.status === 'PENDING') {
     await pool.query(`UPDATE orders SET status = 'CONFIRMED' WHERE id = :id`, { id: order.id });
-    emitOrderStatusChange(order.id, 'CONFIRMED');
   }
   res.json({ success: true, message: 'KOT queued for printing', job });
 }
@@ -236,7 +233,6 @@ async function settleGuest(req, res) {
 
   const fullOrders = await Promise.all(guestOrders.map((o) => orderModel.getOrderById(o.id)));
   const printJob = await printFinalBill(session, fullOrders);
-  if (tableClosed) emitSessionClosed(session);
 
   res.json({
     success: true,
@@ -329,7 +325,6 @@ async function closeSession(req, res) {
   if (fullOrders.length > 0) {
     printJob = await printFinalBill(session, fullOrders);
   }
-  emitSessionClosed(session);
 
   res.json({
     success: true,
@@ -462,7 +457,6 @@ function refuseMove(res, error) {
 async function completeOrder(req, res) {
   const { order, error } = await orderModel.completeOrder(req.params.orderId);
   if (error) return refuseMove(res, error);
-  emitOrderStatusChange(order.id, 'COMPLETED');
   res.json({ success: true, order: staffOrder(order) });
 }
 
@@ -481,7 +475,6 @@ async function cancelOrder(req, res) {
     const [status, message] = CANCEL_ERRORS[result.error];
     return res.status(status).json({ success: false, error: message });
   }
-  emitOrderStatusChange(result.order.id, 'CANCELLED');
   res.json({ success: true, order: staffOrder(result.order) });
 }
 
@@ -506,7 +499,6 @@ async function getKitchenQueue(req, res) {
 async function markOrderReady(req, res) {
   const { order, error } = await orderModel.markReady(req.params.orderId);
   if (error) return refuseMove(res, error);
-  emitOrderStatusChange(order.id, 'READY');
   res.json({ success: true, order: kitchenTicket(order) });
 }
 

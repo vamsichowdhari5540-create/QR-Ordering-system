@@ -24,8 +24,17 @@ function PasswordField({ value, onChange }) {
   );
 }
 
+function Problem({ text }) {
+  return (
+    <div className="staff-problem" role="alert">
+      {text}
+    </div>
+  );
+}
+
 function AddForm({ onAdd }) {
   const [form, setForm] = useState(EMPTY);
+  const [problem, setProblem] = useState(null);
   const [busy, setBusy] = useState(false);
   const set = (field) => (value) => setForm((f) => ({ ...f, [field]: value }));
   const ready = form.name.trim() && form.loginName.trim() && form.password;
@@ -34,7 +43,9 @@ function AddForm({ onAdd }) {
     e.preventDefault();
     if (busy) return;
     setBusy(true);
-    if (await onAdd(form)) setForm(EMPTY);
+    const problem = await onAdd(form);
+    setProblem(problem);
+    if (!problem) setForm(EMPTY);
     setBusy(false);
   }
 
@@ -73,6 +84,7 @@ function AddForm({ onAdd }) {
         </div>
       </div>
       <PasswordField value={form.password} onChange={set('password')} />
+      <Problem text={problem} />
       <div className="cash-actions">
         <button className="ledger-settle-btn" disabled={busy || !ready}>
           {busy ? 'Adding…' : 'Add staff'}
@@ -85,16 +97,20 @@ function AddForm({ onAdd }) {
 function StaffRow({ person, onPassword, onActive }) {
   const [open, setOpen] = useState(null); // 'password', 'off' or null
   const [password, setPassword] = useState('');
+  const [problem, setProblem] = useState(null);
   const [busy, setBusy] = useState(false);
 
   function close() {
     setOpen(null);
     setPassword('');
+    setProblem(null);
   }
   async function run(action) {
     if (busy) return;
     setBusy(true);
-    if (await action()) close();
+    const wrong = await action();
+    if (wrong) setProblem(wrong);
+    else close();
     setBusy(false);
   }
 
@@ -133,6 +149,7 @@ function StaffRow({ person, onPassword, onActive }) {
           }}
         >
           <PasswordField value={password} onChange={setPassword} />
+          <Problem text={problem} />
           <p>They will be logged out and need the new password to get back in.</p>
           <div className="cash-actions">
             <button type="button" className="chip-btn" disabled={busy} onClick={close}>Go back</button>
@@ -157,6 +174,7 @@ function StaffRow({ person, onPassword, onActive }) {
           </div>
         </div>
       )}
+      {open !== 'password' && <Problem text={problem} />}
     </div>
   );
 }
@@ -196,19 +214,19 @@ export default function AdminStaff() {
     load().catch(failed);
   }, [token, load, failed, navigate]);
 
-  // Returns whether the change was saved, so a form knows if it can clear.
+  // Returns what went wrong, for the form to show beside its own fields.
   async function change(action, message) {
     setError('');
     setDone('');
     try {
       await action();
     } catch (e) {
-      failed(e);
-      return false;
+      if (/unauthorized|invalid/i.test(e.message)) failed(e);
+      return e.message;
     }
     setDone(message);
     await load().catch(failed);
-    return true;
+    return null;
   }
 
   if (!staff) {

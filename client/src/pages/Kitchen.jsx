@@ -6,6 +6,7 @@ import Spinner from '../components/Spinner.jsx';
 import { roleHome } from '../roleHome.js';
 import { useInstallPrompt } from '../useInstallPrompt.js';
 import { useBackGuard } from '../hooks/useBackGuard.js';
+import { useLiveRefresh } from '../hooks/useLiveRefresh.js';
 
 function elapsedMinutes(createdAt) {
   return Math.floor((Date.now() - new Date(createdAt).getTime()) / 60000);
@@ -110,10 +111,10 @@ export default function Kitchen() {
       navigate(roleHome(role), { replace: true });
       return;
     }
-    load();
-    const id = setInterval(load, 4000);
-    return () => clearInterval(id);
-  }, [token, load, navigate]);
+  }, [token, navigate]);
+
+  const role = localStorage.getItem('fp_admin_role');
+  useLiveRefresh({ token, load, enabled: Boolean(token) && (role !== 'SERVER'), pollMs: 4000 });
 
   // The effect above is already navigating to the staff login; render nothing
   // rather than flashing an empty kitchen queue on the way out.

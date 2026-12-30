@@ -28,10 +28,9 @@ function requireRole(...roles) {
 }
 
 // Used by the /admin Socket.IO namespace handshake — same login, different transport.
-// Its events carry guest names and bill totals, so it is for floor staff only.
 async function verifySocketToken(token) {
   const staff = await staffFromToken(token);
-  if (!staff || !FLOOR_ROLES.includes(staff.role)) throw new Error('Not allowed for this role');
+  if (!staff?.role) throw new Error('Not allowed');
   return staff;
 }
 

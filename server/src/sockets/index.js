@@ -1,6 +1,5 @@
 const { Server } = require('socket.io');
 const { verifySocketToken } = require('../middleware/auth');
-const { staffOrder } = require('../utils/orderViews');
 
 let ioInstance = null;
 let adminNamespace = null;
@@ -11,12 +10,12 @@ const staffRoom = (id) => `staff:${id}`;
 function initSockets(httpServer) {
   ioInstance = new Server(httpServer, {
     cors: {
-      origin: process.env.FRONTEND_URL,
+      origin: process.env.FRONTEND_URL?.trim(),
       credentials: true,
     },
   });
 
-  // /admin — JWT-verified in the handshake, privileged actions only.
+  // /admin — staff only, checked in the handshake. It only says when to refresh.
   adminNamespace = ioInstance.of('/admin');
   adminNamespace.use(async (socket, next) => {
     const token = socket.handshake.auth && socket.handshake.auth.token;
@@ -49,18 +48,9 @@ function disconnectStaff(id) {
   if (adminNamespace) adminNamespace.in(staffRoom(id)).disconnectSockets(true);
 }
 
-function emitNewOrder(order) {
-  if (adminNamespace) adminNamespace.emit('order:new', staffOrder(order));
-}
-
-function emitOrderStatusChange(orderId, newStatus) {
-  if (adminNamespace) {
-    adminNamespace.emit('order:status-change', { orderId, newStatus, timestamp: new Date() });
-  }
-}
-
-function emitSessionClosed(session) {
-  if (adminNamespace) adminNamespace.emit('session:closed', session);
+// No details on purpose: each screen then asks for what its own login may see.
+function announceChange() {
+  if (adminNamespace) adminNamespace.emit('changed');
 }
 
 // Broadcast to every customer tab — matches the spec's "removes from all phones instantly".
@@ -75,9 +65,7 @@ function emitItemAvailable(item) {
 module.exports = {
   initSockets,
   disconnectStaff,
-  emitNewOrder,
-  emitOrderStatusChange,
-  emitSessionClosed,
+  announceChange,
   emitItemUnavailable,
   emitItemAvailable,
 };

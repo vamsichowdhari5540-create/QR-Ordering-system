@@ -1,6 +1,6 @@
 // Set VITE_API_URL in production (Vercel/Netlify env var) to point at the
 // deployed API — falls back to the local dev server otherwise.
-const BASE = import.meta.env.VITE_API_URL || 'http://localhost:4000';
+export const BASE = import.meta.env.VITE_API_URL || 'http://localhost:4000';
 
 async function request(path, options = {}) {
   const res = await fetch(`${BASE}${path}`, {

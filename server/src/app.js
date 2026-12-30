@@ -10,6 +10,7 @@ const menuRoutes = require('./routes/menuRoutes');
 const orderRoutes = require('./routes/orderRoutes');
 const tableRoutes = require('./routes/tableRoutes');
 const adminRoutes = require('./routes/adminRoutes');
+const { announceChanges } = require('./middleware/announce');
 const { databaseHealth } = require('./controllers/healthController');
 const { alerts } = require('./utils/alerts');
 
@@ -48,8 +49,8 @@ app.get('/api/health/db', databaseHealth);
 
 app.use('/api/auth', authRoutes);
 app.use('/api/menu', menuRoutes);
-app.use('/api/orders', orderRoutes);
-app.use('/api/tables', tableRoutes);
+app.use('/api/orders', announceChanges, orderRoutes);
+app.use('/api/tables', announceChanges, tableRoutes);
 app.use('/api/admin', adminRoutes);
 
 app.use((req, res) => {

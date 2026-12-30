@@ -2099,6 +2099,17 @@ input:focus {
   color: var(--chili);
 }
 
+.staff-problem {
+  grid-column: 1 / -1;
+  color: var(--chili-dark);
+  font-size: 0.88rem;
+  font-weight: 600;
+}
+
+.staff-problem:empty {
+  display: none;
+}
+
 .staff-done {
   margin-bottom: 1rem;
   padding: 0.7rem 0.85rem;
