@@ -1,6 +1,7 @@
 const express = require('express');
 const { body, param, query } = require('express-validator');
 const adminController = require('../controllers/adminController');
+const staffController = require('../controllers/staffController');
 const { adminAuth, requireRole, FLOOR_ROLES } = require('../middleware/auth');
 const { validate } = require('../middleware/validate');
 
@@ -227,6 +228,36 @@ router.post(
   [param('orderId').isString().trim().notEmpty(), paymentMethod(), cashPart()],
   validate,
   adminController.correctPaymentMethod
+);
+
+// A login for each person, so the day book can say who did what.
+const staffId = () => param('id').isInt({ min: 1, max: 2147483647 }).toInt();
+const password = () => body('password', 'Enter a password').isString().isLength({ min: 1, max: 200 });
+router.get('/staff', ownerOnly, staffController.listStaff);
+router.post(
+  '/staff',
+  ownerOnly,
+  [
+    body('name', 'Enter their name').isString().bail().trim().isLength({ min: 1, max: 100 }),
+    body('loginName', 'The login name needs 3 to 30 letters or numbers, with no spaces')
+      .isString()
+      .bail()
+      .trim()
+      .toLowerCase()
+      .matches(/^[a-z0-9][a-z0-9._-]{2,29}$/),
+    body('role', 'Choose floor or kitchen').isIn(['SERVER', 'KITCHEN']),
+    password(),
+  ],
+  validate,
+  staffController.addStaff
+);
+router.post('/staff/:id/password', ownerOnly, [staffId(), password()], validate, staffController.resetStaffPassword);
+router.post(
+  '/staff/:id/active',
+  ownerOnly,
+  [staffId(), body('active').isBoolean({ strict: true })],
+  validate,
+  staffController.setStaffActive
 );
 
 // Lets the owner check that problem alerts reach their phone.

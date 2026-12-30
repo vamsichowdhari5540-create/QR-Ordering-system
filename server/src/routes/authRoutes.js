@@ -9,7 +9,7 @@ const router = express.Router();
 router.post(
   '/login',
   loginLimiter,
-  [body('email').isEmail().normalizeEmail(), body('password').isString().isLength({ min: 1 })],
+  [body('email').isString().bail().trim().toLowerCase().isLength({ min: 1, max: 190 }), body('password').isString().isLength({ min: 1 })],
   validate,
   authController.login
 );

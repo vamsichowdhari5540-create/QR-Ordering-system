@@ -4,7 +4,7 @@ process.env.NODE_ENV = 'test';
 
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
-const jwt = require('jsonwebtoken');
+const { tokenFor } = require('./helpers/staffTokens');
 const pool = require('../src/config/db');
 
 const ORDER = {
@@ -35,7 +35,7 @@ before(async () => {
 after(() => server.close());
 
 async function as(role, method, path) {
-  const token = jwt.sign({ sub: 1, email: 'staff@example.test', role }, process.env.JWT_SECRET);
+  const token = tokenFor(role);
   const res = await fetch(base + path, { method, headers: { Authorization: `Bearer ${token}` } });
   assert.equal(res.status, 200);
   return res.json();

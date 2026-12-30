@@ -1,7 +1,7 @@
 const { lite, applySchema } = require('./helpers/realDatabase');
 const { test, before, after, beforeEach } = require('node:test');
 const assert = require('node:assert/strict');
-const jwt = require('jsonwebtoken');
+const { issueToken } = require('../src/utils/staffToken');
 const app = require('../src/app');
 
 let owner;
@@ -29,7 +29,7 @@ beforeEach(() => lite.exec('TRUNCATE cash_counts, orders, table_sessions CASCADE
 
 const headers = () => ({
   'Content-Type': 'application/json',
-  Authorization: `Bearer ${jwt.sign({ sub: owner, role: 'OWNER' }, process.env.JWT_SECRET)}`,
+  Authorization: `Bearer ${issueToken({ id: owner, passwordHash: 'x' })}`,
 });
 async function history(date) {
   const res = await fetch(`${base}/history${date ? `?date=${date}` : ''}`, { headers: headers() });

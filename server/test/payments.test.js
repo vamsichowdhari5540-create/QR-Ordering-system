@@ -1,7 +1,7 @@
 const { lite, applySchema } = require('./helpers/realDatabase');
 const { test, before, after, beforeEach } = require('node:test');
 const assert = require('node:assert/strict');
-const jwt = require('jsonwebtoken');
+const { issueToken } = require('../src/utils/staffToken');
 const app = require('../src/app');
 
 const TABLE = 5;
@@ -44,7 +44,7 @@ beforeEach(async () => {
 async function send(method, path, { body, role } = {}) {
   const headers = { 'Content-Type': 'application/json', 'X-Forwarded-For': `203.0.113.${visitor}` };
   if (role) {
-    headers.Authorization = `Bearer ${jwt.sign({ sub: staff[role], role }, process.env.JWT_SECRET)}`;
+    headers.Authorization = `Bearer ${issueToken({ id: staff[role], passwordHash: 'x' })}`;
   }
   const res = await fetch(base + path, { method, headers, body: body && JSON.stringify(body) });
   return { status: res.status, body: await res.json() };
@@ -352,7 +352,7 @@ test('the day book shows how each order was paid, and who cancelled and why', as
 test('the statement still downloads as a PDF', async () => {
   await settle(await served(), 'CASH');
   await cancel(await placed('Gone', '9700000004'), 'Left early');
-  const token = jwt.sign({ sub: staff.OWNER, role: 'OWNER' }, process.env.JWT_SECRET);
+  const token = issueToken({ id: staff.OWNER, passwordHash: 'x' });
   const res = await fetch(`${base}/admin/history/export`, { headers: { Authorization: `Bearer ${token}` } });
   const pdf = Buffer.from(await res.arrayBuffer());
   assert.equal(res.status, 200);

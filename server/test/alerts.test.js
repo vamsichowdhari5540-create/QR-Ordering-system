@@ -7,7 +7,7 @@ const { test, before, after, beforeEach } = require('node:test');
 const assert = require('node:assert/strict');
 const { spawnSync } = require('node:child_process');
 const path = require('node:path');
-const jwt = require('jsonwebtoken');
+const { tokenFor } = require('./helpers/staffTokens');
 
 // Stands in for Telegram; every other address is reached as normal.
 const realFetch = global.fetch;
@@ -125,7 +125,7 @@ test('a crash sends an alert, then still stops the server', () => {
 });
 
 async function sendTestAlert() {
-  const token = jwt.sign({ sub: 1, email: 'owner@example.test', role: 'OWNER' }, process.env.JWT_SECRET);
+  const token = tokenFor('OWNER');
   const res = await realFetch(`${base}/api/admin/alerts/test`, {
     method: 'POST',
     headers: { Authorization: `Bearer ${token}` },

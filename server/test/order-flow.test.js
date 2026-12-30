@@ -2,10 +2,11 @@ const { lite, applySchema } = require('./helpers/realDatabase');
 const { test, before, after, beforeEach } = require('node:test');
 const assert = require('node:assert/strict');
 const { randomUUID } = require('node:crypto');
-const jwt = require('jsonwebtoken');
+const { issueToken } = require('../src/utils/staffToken');
 const app = require('../src/app');
 const sessionModel = require('../src/models/sessionModel');
 
+const ROLES = ['OWNER', 'SERVER', 'KITCHEN'];
 const TABLE = 5;
 const CODE = 'a'.repeat(32);
 let server;
@@ -16,7 +17,10 @@ let visitor = 0;
 before(async () => {
   await applySchema();
   await lite.query('INSERT INTO restaurant_tables (id, code) VALUES ($1, $2)', [TABLE, CODE]);
-  await lite.query(`INSERT INTO admins (id, email, "passwordHash") VALUES (1, 'staff@example.test', 'x')`);
+  for (const [i, role] of ROLES.entries()) {
+    await lite.query('INSERT INTO admins (id, email, "passwordHash", role) VALUES ($1, $2, $3, $4)',
+      [i + 1, `${role}@example.test`, 'x', role]);
+  }
   const category = await lite.query("INSERT INTO categories (name) VALUES ('Starters') RETURNING id");
   const item = await lite.query(
     'INSERT INTO items ("categoryId", name, "basePrice") VALUES ($1, $2, 100) RETURNING id',
@@ -38,7 +42,7 @@ beforeEach(async () => {
 
 async function send(method, path, { body, role } = {}) {
   const headers = { 'Content-Type': 'application/json', 'X-Forwarded-For': `203.0.113.${visitor}` };
-  if (role) headers.Authorization = `Bearer ${jwt.sign({ sub: 1, role }, process.env.JWT_SECRET)}`;
+  if (role) headers.Authorization = `Bearer ${issueToken({ id: ROLES.indexOf(role) + 1, passwordHash: 'x' })}`;
   const res = await fetch(base + path, { method, headers, body: body && JSON.stringify(body) });
   return { status: res.status, body: await res.json() };
 }

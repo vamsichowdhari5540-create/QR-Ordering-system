@@ -6,6 +6,8 @@ let ioInstance = null;
 let adminNamespace = null;
 let customerNamespace = null;
 
+const staffRoom = (id) => `staff:${id}`;
+
 function initSockets(httpServer) {
   ioInstance = new Server(httpServer, {
     cors: {
@@ -16,17 +18,18 @@ function initSockets(httpServer) {
 
   // /admin — JWT-verified in the handshake, privileged actions only.
   adminNamespace = ioInstance.of('/admin');
-  adminNamespace.use((socket, next) => {
+  adminNamespace.use(async (socket, next) => {
     const token = socket.handshake.auth && socket.handshake.auth.token;
     if (!token) return next(new Error('Unauthorized'));
     try {
-      socket.admin = verifySocketToken(token);
+      socket.admin = await verifySocketToken(token);
       next();
     } catch (err) {
       next(new Error('Unauthorized'));
     }
   });
   adminNamespace.on('connection', (socket) => {
+    socket.join(staffRoom(socket.admin.id));
     socket.on('disconnect', () => {});
   });
 
@@ -39,6 +42,11 @@ function initSockets(httpServer) {
   });
 
   return ioInstance;
+}
+
+// Ends live updates for someone switched off or given a new password.
+function disconnectStaff(id) {
+  if (adminNamespace) adminNamespace.in(staffRoom(id)).disconnectSockets(true);
 }
 
 function emitNewOrder(order) {
@@ -66,6 +74,7 @@ function emitItemAvailable(item) {
 
 module.exports = {
   initSockets,
+  disconnectStaff,
   emitNewOrder,
   emitOrderStatusChange,
   emitSessionClosed,

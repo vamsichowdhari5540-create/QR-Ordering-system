@@ -5,11 +5,12 @@ process.env.NODE_ENV = 'test';
 
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
-const jwt = require('jsonwebtoken');
+const { tokenFor } = require('./helpers/staffTokens');
 const adminController = require('../src/controllers/adminController');
+const staffController = require('../src/controllers/staffController');
 
-for (const name of Object.keys(adminController)) {
-  adminController[name] = (req, res) => res.json({ reached: name });
+for (const controller of [adminController, staffController]) {
+  for (const name of Object.keys(controller)) controller[name] = (req, res) => res.json({ reached: name });
 }
 const adminRoutes = require('../src/routes/adminRoutes');
 const app = require('../src/app');
@@ -32,6 +33,10 @@ const PERMISSIONS = {
   'GET /menu': OWNER,
   'POST /cash-counts': OWNER,
   'POST /alerts/test': OWNER,
+  'GET /staff': OWNER,
+  'POST /staff': OWNER,
+  'POST /staff/:id/password': OWNER,
+  'POST /staff/:id/active': OWNER,
   'POST /orders/:orderId/payment-method': OWNER,
   'POST /categories': OWNER,
   'PUT /categories/:categoryId': OWNER,
@@ -58,7 +63,7 @@ after(() => server.close());
 
 async function statusFor(route, role) {
   const [method, path] = route.split(' ');
-  const token = jwt.sign({ sub: 1, email: 'staff@example.test', role }, process.env.JWT_SECRET);
+  const token = tokenFor(role);
   const res = await fetch(base + path.replace(/:\w+/g, '1'), {
     method,
     headers: { Authorization: `Bearer ${token}` },

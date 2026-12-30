@@ -5,7 +5,7 @@ process.env.NODE_ENV = 'test';
 
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
-const jwt = require('jsonwebtoken');
+const { tokenFor } = require('./helpers/staffTokens');
 const pool = require('../src/config/db');
 
 const SESSION = { id: 'sess_1_5', tableId: 5, status: 'OPEN', totalAmount: 100, totalTax: 5, idleMinutes: 1 };
@@ -37,7 +37,7 @@ after(() => server.close());
 
 function get(path, role) {
   const headers = role
-    ? { Authorization: `Bearer ${jwt.sign({ sub: 1, email: 'staff@example.test', role }, process.env.JWT_SECRET)}` }
+    ? { Authorization: `Bearer ${tokenFor(role)}` }
     : {};
   return fetch(base + path, { headers });
 }

@@ -422,6 +422,9 @@ export default function AdminDashboard() {
           <Link to="/admin/menu" className="topbar-link">
             Today's menu
           </Link>
+          <Link to="/admin/staff" className="topbar-link">
+            Staff
+          </Link>
           <Link to="/kitchen" state={{ fromAdmin: true }} className="topbar-link">
             Kitchen display
           </Link>

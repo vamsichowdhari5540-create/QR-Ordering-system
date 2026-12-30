@@ -59,6 +59,21 @@ export const api = {
     }),
   sendTestAlert: (token) =>
     request('/api/admin/alerts/test', { method: 'POST', headers: authHeader(token) }),
+  getStaff: (token) => request('/api/admin/staff', { headers: authHeader(token) }),
+  addStaff: (token, body) =>
+    request('/api/admin/staff', { method: 'POST', headers: authHeader(token), body: JSON.stringify(body) }),
+  resetStaffPassword: (token, id, password) =>
+    request(`/api/admin/staff/${id}/password`, {
+      method: 'POST',
+      headers: authHeader(token),
+      body: JSON.stringify({ password }),
+    }),
+  setStaffActive: (token, id, active) =>
+    request(`/api/admin/staff/${id}/active`, {
+      method: 'POST',
+      headers: authHeader(token),
+      body: JSON.stringify({ active }),
+    }),
   settleGuest: (token, sessionId, customerId, payment) =>
     request(`/api/admin/sessions/${sessionId}/settle-guest`, {
       method: 'POST',

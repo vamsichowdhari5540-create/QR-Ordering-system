@@ -8,6 +8,7 @@ export default function AdminLogin() {
   const navigate = useNavigate();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
 
@@ -32,23 +33,38 @@ export default function AdminLogin() {
   return (
     <div className="admin-login">
       <h1>Staff login</h1>
-      <p>{APP_NAME} — owner &amp; floor servers</p>
+      <p>{APP_NAME} — owner, floor and kitchen</p>
 
       {error && <div className="error-banner">{error}</div>}
 
       <form onSubmit={submit}>
         <div className="field-group">
-          <span className="label">Email</span>
-          <input type="text" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com" />
+          <label className="label" htmlFor="login-name">Login name or email</label>
+          <input
+            id="login-name"
+            type="text"
+            autoComplete="username"
+            autoCapitalize="none"
+            spellCheck={false}
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+          />
         </div>
         <div className="field-group">
-          <span className="label">Password</span>
+          <label className="label" htmlFor="login-password">Password</label>
           <input
-            type="text"
+            id="login-password"
+            type={showPassword ? 'text' : 'password'}
+            autoComplete="current-password"
+            autoCapitalize="none"
+            spellCheck={false}
             value={password}
             onChange={(e) => setPassword(e.target.value)}
-            placeholder="••••••••"
           />
+          <label className="show-password">
+            <input type="checkbox" checked={showPassword} onChange={(e) => setShowPassword(e.target.checked)} />
+            Show password
+          </label>
         </div>
         <button className="primary-btn" disabled={loading} type="submit">
           {loading ? 'Signing in…' : 'Sign in'}
