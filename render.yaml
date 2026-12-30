@@ -57,3 +57,56 @@ services:
         sync: false
       - key: SEED_KITCHEN_PASSWORD
         sync: false
+
+  # Replaces food-politics-api, which is in Oregon, far from the database in
+  # Singapore. Both run until the website is switched over. Secrets marked
+  # sync: false are copied by hand from food-politics-api.
+  - type: web
+    name: yem-kavali-api
+    runtime: node
+    region: singapore # can't be changed later
+    plan: free
+    rootDir: server
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /api/health
+    autoDeployTrigger: checksPass
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: FRONTEND_URL
+        value: https://qr-ordering-system-psi.vercel.app
+      - key: DB_HOST
+        sync: false
+      - key: DB_PORT
+        sync: false
+      - key: DB_USER
+        sync: false
+      - key: DB_PASSWORD
+        sync: false
+      - key: DB_NAME
+        sync: false
+      - key: DB_SSL
+        value: true
+      - key: JWT_SECRET
+        generateValue: true
+      - key: JWT_EXPIRES_IN
+        value: 12h
+      # These two must be the same as on food-politics-api: they find and
+      # decrypt the phone numbers already stored.
+      - key: MOBILE_INDEX_KEY
+        sync: false
+      - key: ENCRYPTION_KEY
+        sync: false
+      - key: TOTAL_TABLES
+        value: 15
+      - key: CGST_RATE
+        value: 2.5
+      - key: SGST_RATE
+        value: 2.5
+      - key: GSTIN
+        sync: false
+      - key: TELEGRAM_BOT_TOKEN
+        sync: false
+      - key: TELEGRAM_CHAT_ID
+        sync: false
