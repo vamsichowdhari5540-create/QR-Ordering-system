@@ -1,6 +1,7 @@
 const http = require('http');
 const app = require('./app');
 const { APP_NAME } = require('./config/restaurant');
+const { startGuestCleanup } = require('./utils/guestCleanup');
 const { initSockets } = require('./sockets');
 const { alerts, alertOnCrash } = require('./utils/alerts');
 
@@ -30,4 +31,5 @@ initSockets(httpServer);
 
 httpServer.listen(port, () => {
   console.log(`${APP_NAME} server listening on port ${port}`);
+  startGuestCleanup();
 });

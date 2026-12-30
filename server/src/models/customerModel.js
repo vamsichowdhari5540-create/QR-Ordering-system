@@ -18,6 +18,7 @@ async function findOrCreateCustomer(conn, { name, mobile }) {
 // the whole settle down with it, which would leave staff unable to close out
 // a table at all.
 function decryptForDisplay(mobileEncrypted) {
+  if (!mobileEncrypted) return 'N/A'; // removed after 90 days or on request
   try {
     return decryptMobile(mobileEncrypted);
   } catch {

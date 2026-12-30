@@ -137,7 +137,7 @@ function ItemConfigSheet({ item, onClose, onAdd }) {
   );
 }
 
-function CartSheet({ cart, setCart, tableId, tableCode, requestId, onClose, onOrderPlaced }) {
+function CartSheet({ cart, setCart, keepDays, tableId, tableCode, requestId, onClose, onOrderPlaced }) {
   const [name, setName] = useState('');
   const [mobile, setMobile] = useState('');
   const [placing, setPlacing] = useState(false);
@@ -251,6 +251,12 @@ function CartSheet({ cart, setCart, tableId, tableCode, requestId, onClose, onOr
                 placeholder="+91 9xxxxxxxxx"
               />
             </div>
+            {keepDays && (
+              <p className="sheet-sub" style={{ marginTop: '0.3rem', marginBottom: '0.6rem' }}>
+                Your name and number are only for this order and your bill. We remove them from this
+                app {keepDays} days after your last visit.
+              </p>
+            )}
             <p className="sheet-sub" style={{ marginTop: '0.3rem', marginBottom: 0 }}>
               Pay at the counter when your order arrives.
             </p>
@@ -270,6 +276,7 @@ export default function Menu() {
   const navigate = useNavigate();
   const [tableId, setTableId] = useState(null);
   const [restaurantName, setRestaurantName] = useState('');
+  const [keepDays, setKeepDays] = useState(null);
   const [categories, setCategories] = useState([]);
   const [activeCategory, setActiveCategory] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -297,6 +304,7 @@ export default function Menu() {
         setTableId(table.id);
         setCategories(categories);
         setRestaurantName(restaurant?.name || APP_NAME);
+        setKeepDays(restaurant?.guestDetailsDays);
         if (categories.length) setActiveCategory(categories[0].id);
       })
       .catch((e) => setError(e.message))
@@ -518,6 +526,7 @@ export default function Menu() {
         <CartSheet
           cart={cart}
           setCart={setCart}
+          keepDays={keepDays}
           tableId={tableId}
           tableCode={tableCode}
           requestId={requestIdRef.current.id}

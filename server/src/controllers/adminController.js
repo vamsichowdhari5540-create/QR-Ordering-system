@@ -1,5 +1,6 @@
 const orderModel = require('../models/orderModel');
 const sessionModel = require('../models/sessionModel');
+const tableModel = require('../models/tableModel');
 const menuModel = require('../models/menuModel');
 const printJobModel = require('../models/printJobModel');
 const ledgerModel = require('../models/ledgerModel');
@@ -38,9 +39,10 @@ async function getOrderDetail(req, res) {
 async function getDashboard(req, res) {
   const isOwner = req.admin.role === 'OWNER';
 
-  const [activeSessions, pendingOrders, daySummary] = await Promise.all([
+  const [activeSessions, pendingOrders, tables, daySummary] = await Promise.all([
     sessionModel.getActiveSessions(),
     orderModel.getPendingOrders(),
+    tableModel.floorTables(),
     // Money never leaves the server for a floor-server session.
     isOwner ? ledgerModel.getDaySummary() : Promise.resolve(null),
   ]);
@@ -48,7 +50,8 @@ async function getDashboard(req, res) {
   res.json({
     success: true,
     role: req.admin.role,
-    totalTables: Number(process.env.TOTAL_TABLES) || 15,
+    tables,
+    totalTables: Math.max(0, ...tables), // for screens left open since before `tables`
     activeSessions,
     pendingOrders: pendingOrders.map(staffOrder),
     ...(isOwner ? { dayRevenue: daySummary.totalRevenue, dayStats: daySummary } : {}),

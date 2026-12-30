@@ -3,6 +3,7 @@ import { useNavigate, Link } from 'react-router-dom';
 import { api } from '../api.js';
 import Spinner from '../components/Spinner.jsx';
 import AlertCheck from '../components/AlertCheck.jsx';
+import GuestPrivacy from '../components/GuestPrivacy.jsx';
 import CashCheck from '../components/CashCheck.jsx';
 import PaymentChoice, { NO_CHOICE, paidText, readChoice } from '../components/PaymentChoice.jsx';
 import { roleHome } from '../roleHome.js';
@@ -354,6 +355,7 @@ export default function AdminHistory() {
         </>
       )}
 
+      <GuestPrivacy token={token} />
       <AlertCheck token={token} />
     </div>
   );

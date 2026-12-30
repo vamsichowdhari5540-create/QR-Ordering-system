@@ -1,6 +1,8 @@
 const express = require('express');
 const { body, param, query } = require('express-validator');
 const adminController = require('../controllers/adminController');
+const guestController = require('../controllers/guestController');
+const tableAdminController = require('../controllers/tableAdminController');
 const staffController = require('../controllers/staffController');
 const { adminAuth, requireRole, FLOOR_ROLES } = require('../middleware/auth');
 const { announceChanges } = require('../middleware/announce');
@@ -260,6 +262,31 @@ router.post(
   validate,
   staffController.setStaffActive
 );
+
+// Tables and the QR code for each.
+router.get('/tables', ownerOnly, tableAdminController.listTables);
+const tableNumber = (field) => field.isInt({ min: 1, max: 999 }).toInt();
+router.post(
+  '/tables',
+  ownerOnly,
+  [tableNumber(body('number', 'Enter a table number from 1 to 999'))],
+  validate,
+  tableAdminController.addTable
+);
+router.post(
+  '/tables/:number/remove',
+  ownerOnly,
+  [tableNumber(param('number'))],
+  validate,
+  tableAdminController.removeTable
+);
+
+// For a guest who asks to be forgotten. Both are POST so that the phone number
+// never appears in an address, where it would be logged.
+const guestMobile = () =>
+  body('mobile', 'Enter the guest’s phone number').isString().bail().trim().matches(/^\+?(?:[\s-]*\d){8,15}$/);
+router.post('/guests/find', ownerOnly, [guestMobile()], validate, guestController.findGuest);
+router.post('/guests/remove', ownerOnly, [guestMobile()], validate, guestController.removeGuest);
 
 // Lets the owner check that problem alerts reach their phone.
 router.post('/alerts/test', ownerOnly, adminController.sendTestAlert);

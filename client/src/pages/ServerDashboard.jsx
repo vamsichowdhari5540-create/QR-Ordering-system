@@ -397,7 +397,7 @@ export default function ServerDashboard() {
   }
 
   const sessionByTable = new Map(data.activeSessions.map((s) => [s.tableId, s]));
-  const tableIds = Array.from({ length: data.totalTables }, (_, i) => i + 1);
+  const tableIds = data.tables;
   const occupiedCount = tableIds.filter((id) => sessionByTable.has(id)).length;
   const cookingCount = data.pendingOrders.filter((o) => o.status === 'CONFIRMED').length;
   const readyCount = data.pendingOrders.filter((o) => o.status === 'READY').length;
@@ -459,7 +459,7 @@ export default function ServerDashboard() {
         <div className="statbar-item">
           <span className="statbar-label">Occupied</span>
           <span className="statbar-value">
-            {occupiedCount} / {data.totalTables}
+            {occupiedCount} / {data.tables.length}
           </span>
         </div>
         <div className="statbar-item">

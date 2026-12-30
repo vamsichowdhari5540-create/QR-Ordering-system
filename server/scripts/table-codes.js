@@ -1,6 +1,6 @@
 // Creates each table's secret code and the QR sheet to print from it.
 //
-//   npm run table-codes                  add missing codes, write the QR sheet
+//   npm run table-codes                  write the QR sheet (a new restaurant gets its first tables)
 //   npm run table-codes -- --replace 5   give table 5 a new code (reprint it)
 //
 // The codes let anyone holding them order to that table, so the output folder
@@ -27,27 +27,25 @@ function tableToReplace() {
   const at = process.argv.indexOf('--replace');
   if (at === -1) return null;
   const table = Number(process.argv[at + 1]);
-  if (!Number.isInteger(table) || table < 1 || table > TOTAL_TABLES) {
-    throw new Error(`--replace needs a table number from 1 to ${TOTAL_TABLES}`);
-  }
+  if (!Number.isInteger(table) || table < 1) throw new Error('--replace needs a table number');
   return table;
 }
 
 async function loadCodes() {
   const replace = tableToReplace();
+  // Only for a new restaurant. After that the owner adds and removes tables in
+  // the app, and a removed one must not come back.
   await pool.query(
     `INSERT INTO restaurant_tables (id) SELECT generate_series(1, :total::int)
-     ON CONFLICT (id) DO NOTHING`,
+     WHERE NOT EXISTS (SELECT 1 FROM restaurant_tables)`,
     { total: TOTAL_TABLES }
   );
   if (replace) {
-    await pool.query('UPDATE restaurant_tables SET code = DEFAULT WHERE id = :id', { id: replace });
+    const [result] = await pool.query('UPDATE restaurant_tables SET code = DEFAULT WHERE id = :id', { id: replace });
+    if (result.affectedRows !== 1) throw new Error(`There is no table ${replace}`);
     console.log(`Table ${replace} has a new code. Its old QR no longer works.`);
   }
-  const [rows] = await pool.query(
-    'SELECT id, code FROM restaurant_tables WHERE id <= :total ORDER BY id',
-    { total: TOTAL_TABLES }
-  );
+  const [rows] = await pool.query('SELECT id, code FROM restaurant_tables ORDER BY id');
   return rows;
 }
 

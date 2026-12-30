@@ -380,12 +380,10 @@ export default function AdminDashboard() {
   const cookingCount = data.pendingOrders.filter((o) => o.status === 'CONFIRMED').length;
 
   const sessionByTable = new Map(data.activeSessions.map((s) => [s.tableId, s]));
-  const occupiedCount = Array.from({ length: data.totalTables }, (_, i) => i + 1).filter((id) =>
-    sessionByTable.has(id)
-  ).length;
+  const occupiedCount = data.tables.filter((id) => sessionByTable.has(id)).length;
   const q = search.trim().toLowerCase();
 
-  const tables = Array.from({ length: data.totalTables }, (_, i) => i + 1)
+  const tables = data.tables
     .map((tableId) => {
       const session = sessionByTable.get(tableId);
       const orders = session ? data.pendingOrders.filter((o) => o.sessionId === session.id) : [];
@@ -423,6 +421,9 @@ export default function AdminDashboard() {
           <Link to="/admin/menu" className="topbar-link">
             Today's menu
           </Link>
+          <Link to="/admin/tables" className="topbar-link">
+            Tables
+          </Link>
           <Link to="/admin/staff" className="topbar-link">
             Staff
           </Link>
@@ -453,7 +454,7 @@ export default function AdminDashboard() {
         <div className="statbar-item">
           <span className="statbar-label">Occupied</span>
           <span className="statbar-value">
-            {occupiedCount} / {data.totalTables}
+            {occupiedCount} / {data.tables.length}
           </span>
         </div>
         <div className="statbar-item">

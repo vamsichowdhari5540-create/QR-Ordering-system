@@ -2119,6 +2119,100 @@ input:focus {
   font-weight: 600;
 }
 
+/* ---------- tables and QR codes ---------- */
+.table-add {
+  display: flex;
+  align-items: flex-end;
+  gap: 0.75rem;
+  max-width: 26rem;
+  margin-bottom: 1.5rem;
+}
+
+.table-add > * {
+  flex: 1;
+}
+
+.qr-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(11.5rem, 1fr));
+  gap: 1rem;
+}
+
+.qr-card {
+  padding: 1rem;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+  background: #fff;
+  color: #1f241f;
+  text-align: center;
+}
+
+.qr-card img {
+  display: block;
+  width: 100%;
+  max-width: 14rem;
+  margin: 0.25rem auto;
+}
+
+.qr-card h2 {
+  margin: 0.25rem 0;
+  font-size: 1.2rem;
+}
+
+.qr-restaurant {
+  font-weight: 600;
+}
+
+.qr-hint {
+  margin: 0;
+  font-size: 0.78rem;
+  color: #5c645c;
+}
+
+.qr-actions {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.75rem;
+}
+
+.qr-ask p {
+  margin: 0.75rem 0 0;
+  font-size: 0.82rem;
+}
+
+@media print {
+  @page {
+    size: A4;
+    margin: 10mm;
+  }
+
+  .no-print,
+  .print-hidden,
+  .qr-actions,
+  .qr-ask {
+    display: none !important;
+  }
+
+  .qr-grid {
+    grid-template-columns: repeat(3, 1fr);
+    gap: 6mm;
+  }
+
+  .qr-card {
+    border: 1px dashed #999;
+    break-inside: avoid;
+  }
+}
+
+.guest-find {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  max-width: 24rem;
+}
+
 /* ---------- day book (admin history) ---------- */
 
 .hist-cards {

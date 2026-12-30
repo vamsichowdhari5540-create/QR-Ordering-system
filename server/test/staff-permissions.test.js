@@ -8,8 +8,10 @@ const assert = require('node:assert/strict');
 const { tokenFor } = require('./helpers/staffTokens');
 const adminController = require('../src/controllers/adminController');
 const staffController = require('../src/controllers/staffController');
+const guestController = require('../src/controllers/guestController');
+const tableAdminController = require('../src/controllers/tableAdminController');
 
-for (const controller of [adminController, staffController]) {
+for (const controller of [adminController, staffController, guestController, tableAdminController]) {
   for (const name of Object.keys(controller)) controller[name] = (req, res) => res.json({ reached: name });
 }
 const adminRoutes = require('../src/routes/adminRoutes');
@@ -33,6 +35,11 @@ const PERMISSIONS = {
   'GET /menu': OWNER,
   'POST /cash-counts': OWNER,
   'POST /alerts/test': OWNER,
+  'POST /guests/find': OWNER,
+  'POST /guests/remove': OWNER,
+  'GET /tables': OWNER,
+  'POST /tables': OWNER,
+  'POST /tables/:number/remove': OWNER,
   'GET /staff': OWNER,
   'POST /staff': OWNER,
   'POST /staff/:id/password': OWNER,

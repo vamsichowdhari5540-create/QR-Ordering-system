@@ -31,7 +31,12 @@ export const api = {
 
   adminLogin: (email, password) =>
     request('/api/auth/login', { method: 'POST', body: JSON.stringify({ email, password }) }),
-  adminDashboard: (token) => request('/api/admin/dashboard', { headers: authHeader(token) }),
+  // During a release this page can briefly be newer than the server, which then
+  // sends only how many tables there are.
+  adminDashboard: async (token) => {
+    const data = await request('/api/admin/dashboard', { headers: authHeader(token) });
+    return { ...data, tables: data.tables || Array.from({ length: data.totalTables }, (_, i) => i + 1) };
+  },
   printKot: (token, orderId) =>
     request(`/api/admin/print/kot/${orderId}`, { method: 'POST', headers: authHeader(token) }),
   printReceipt: (token, orderId) =>
@@ -59,6 +64,15 @@ export const api = {
     }),
   sendTestAlert: (token) =>
     request('/api/admin/alerts/test', { method: 'POST', headers: authHeader(token) }),
+  getTables: (token) => request('/api/admin/tables', { headers: authHeader(token) }),
+  addTable: (token, number) =>
+    request('/api/admin/tables', { method: 'POST', headers: authHeader(token), body: JSON.stringify({ number }) }),
+  removeTable: (token, number) =>
+    request(`/api/admin/tables/${number}/remove`, { method: 'POST', headers: authHeader(token) }),
+  findGuest: (token, mobile) =>
+    request('/api/admin/guests/find', { method: 'POST', headers: authHeader(token), body: JSON.stringify({ mobile }) }),
+  removeGuest: (token, mobile) =>
+    request('/api/admin/guests/remove', { method: 'POST', headers: authHeader(token), body: JSON.stringify({ mobile }) }),
   getStaff: (token) => request('/api/admin/staff', { headers: authHeader(token) }),
   addStaff: (token, body) =>
     request('/api/admin/staff', { method: 'POST', headers: authHeader(token), body: JSON.stringify(body) }),

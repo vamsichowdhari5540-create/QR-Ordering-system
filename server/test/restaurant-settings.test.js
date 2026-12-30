@@ -39,7 +39,7 @@ test("bills and receipts carry the restaurant's own name, address and GST number
 
 test("the menu tells the guest's screen which restaurant it is", async () => {
   const res = await fetch(`http://127.0.0.1:${server.address().port}/api/menu/full`);
-  assert.deepEqual((await res.json()).restaurant, { name: 'Sri Test Bhavan' });
+  assert.deepEqual((await res.json()).restaurant.name, 'Sri Test Bhavan');
 });
 
 test('without its own name set, a restaurant is shown as Yem Kavali, only once', () => {
