@@ -1,9 +1,9 @@
 const crypto = require('crypto');
 const pool = require('../config/db');
-const { nextOrderId } = require('../utils/ids');
+const { NEXT_ORDER_NUMBER } = require('../utils/ids');
 const { calculateGst, round2 } = require('../utils/gst');
 const { allocatePayment } = require('../utils/splitPayment');
-const { getItemById, getVariantById, getOptionsForItem } = require('./menuModel');
+const { getItemsByIds, getVariantsByIds, getOptionsForItems } = require('./menuModel');
 const { findOrCreateCustomer } = require('./customerModel');
 const sessionModel = require('./sessionModel');
 
@@ -18,11 +18,10 @@ class OrderValidationError extends Error {
 // Checks the chosen options against the menu and adds up what they cost. The
 // phone sends option names, so a name is priced in every group that offers it,
 // exactly as the phone shows it.
-async function priceOptions(conn, item, chosen) {
+function priceOptions(item, chosen, options) {
   const names = [...new Set(chosen || [])];
   if (names.length === 0) return { names, extra: 0 };
 
-  const options = await getOptionsForItem(item.id, conn);
   if (!names.every((name) => options.some((o) => o.name === name))) {
     throw new OrderValidationError(`An option for ${item.name} is no longer on the menu`);
   }
@@ -37,11 +36,18 @@ async function priceOptions(conn, item, chosen) {
 
 // Recomputes every price from the DB — client-submitted prices/totals are never trusted.
 async function priceCartItems(conn, cartItems) {
+  const items = await getItemsByIds(cartItems.map((l) => l.itemId), conn);
+  const variants = await getVariantsByIds(cartItems.map((l) => l.variantId).filter(Boolean), conn);
+  const options = await getOptionsForItems(
+    cartItems.filter((l) => l.modifiers?.length > 0).map((l) => l.itemId),
+    conn
+  );
+
   const priced = [];
   let subtotal = 0;
 
   for (const line of cartItems) {
-    const item = await getItemById(line.itemId, conn);
+    const item = items.find((i) => i.id === Number(line.itemId));
     if (!item) throw new OrderValidationError(`Item ${line.itemId} does not exist`);
     if (!item.available) throw new OrderValidationError(`${item.name} is no longer available`);
 
@@ -53,7 +59,7 @@ async function priceCartItems(conn, cartItems) {
     let unitPrice = Number(item.basePrice);
     let variant = null;
     if (line.variantId) {
-      variant = await getVariantById(line.variantId, conn);
+      variant = variants.find((v) => v.id === Number(line.variantId));
       if (!variant || variant.itemId !== item.id) {
         throw new OrderValidationError(`Invalid variant for ${item.name}`);
       }
@@ -61,8 +67,8 @@ async function priceCartItems(conn, cartItems) {
     } else if (item.hasVariants) {
       throw new OrderValidationError(`Choose a size for ${item.name}`);
     }
-    const options = await priceOptions(conn, item, line.modifiers);
-    unitPrice = round2(unitPrice + options.extra);
+    const chosen = priceOptions(item, line.modifiers, options.filter((o) => o.itemId === item.id));
+    unitPrice = round2(unitPrice + chosen.extra);
 
     const itemTotal = round2(unitPrice * quantity);
     subtotal = round2(subtotal + itemTotal);
@@ -73,7 +79,7 @@ async function priceCartItems(conn, cartItems) {
       quantity,
       variantId: variant ? variant.id : null,
       variantName: variant ? variant.name : null,
-      selectedModifiers: options.names,
+      selectedModifiers: chosen.names,
       specialNotes: (line.specialNotes || '').slice(0, 500),
       itemPrice: unitPrice,
       itemTotal,
@@ -116,23 +122,41 @@ async function createOrder({ tableId, customer, items, requestId = null }) {
     const { cgstAmount, sgstAmount, taxTotal, grandTotal } = calculateGst(subtotal);
 
     const customerId = await findOrCreateCustomer(conn, customer);
-    const orderId = await nextOrderId(conn);
     // Order ids are sequential and meant to be — they're printed on receipts
     // and read aloud at pickup. This is the actual secret the public order-
     // status page checks, so it must be unguessable and never derived from
     // anything predictable (order id, table, timestamp).
     const accessToken = crypto.randomBytes(24).toString('hex');
 
-    // Every order is cash, collected by the cashier at the counter — confirmed immediately.
-    await conn.query(
-      `INSERT INTO orders
-        (id, sessionId, tableId, customerId, customerName, status,
-         subtotal, cgstAmount, sgstAmount, taxTotal, grandTotal, accessToken, requestId)
-       VALUES
-        (:orderId, :sessionId, :tableId, :customerId, :customerName, 'CONFIRMED',
-         :subtotal, :cgstAmount, :sgstAmount, :taxTotal, :grandTotal, :accessToken, :requestId)`,
+    // This also marks the table as active: the row's trigger sets lastActivityAt.
+    await sessionModel.addToSessionTotals(session.id, { amount: subtotal, tax: taxTotal }, conn);
+
+    // Taking the day's next number makes every other new order wait until this
+    // one commits, so it happens last and together with everything that needs it.
+    // Every order is paid at the counter, so it is confirmed immediately.
+    const [{ orderId }] = await conn.query(
+      `WITH next_number AS (${NEXT_ORDER_NUMBER}),
+       placed AS (
+         INSERT INTO orders
+           (id, sessionId, tableId, customerId, customerName, status,
+            subtotal, cgstAmount, sgstAmount, taxTotal, grandTotal, accessToken, requestId)
+         SELECT id, :sessionId::text, :tableId::int, :customerId::int, :customerName::text, 'CONFIRMED',
+            :subtotal::numeric, :cgstAmount::numeric, :sgstAmount::numeric, :taxTotal::numeric,
+            :grandTotal::numeric, :accessToken::text, :requestId::uuid
+         FROM next_number
+         RETURNING id
+       )
+       INSERT INTO order_items
+         (orderId, itemId, itemName, quantity, variantId, variantName, selectedModifiers,
+          specialNotes, itemPrice, itemTotal)
+       SELECT placed.id, l.itemId, l.itemName, l.quantity, l.variantId, l.variantName,
+              l.selectedModifiers, l.specialNotes, l.itemPrice, l.itemTotal
+       FROM placed, jsonb_to_recordset(:lines::jsonb) AS l(
+         line int, itemId int, itemName text, quantity int, variantId int, variantName text,
+         selectedModifiers jsonb, specialNotes text, itemPrice numeric, itemTotal numeric)
+       ORDER BY l.line
+       RETURNING orderId`,
       {
-        orderId,
         sessionId: session.id,
         tableId,
         customerId,
@@ -144,23 +168,9 @@ async function createOrder({ tableId, customer, items, requestId = null }) {
         grandTotal,
         accessToken,
         requestId,
+        lines: JSON.stringify(priced.map((l, line) => ({ line, ...l }))),
       }
     );
-
-    for (const line of priced) {
-      await conn.query(
-        `INSERT INTO order_items
-          (orderId, itemId, itemName, quantity, variantId, variantName, selectedModifiers,
-           specialNotes, itemPrice, itemTotal)
-         VALUES
-          (:orderId, :itemId, :itemName, :quantity, :variantId, :variantName, :selectedModifiers,
-           :specialNotes, :itemPrice, :itemTotal)`,
-        { orderId, ...line, selectedModifiers: JSON.stringify(line.selectedModifiers) }
-      );
-    }
-
-    await sessionModel.touchSession(session.id, conn);
-    await sessionModel.addToSessionTotals(session.id, { amount: subtotal, tax: taxTotal }, conn);
 
     await conn.commit();
     return getOrderById(orderId);

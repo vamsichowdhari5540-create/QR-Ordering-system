@@ -8,79 +8,87 @@ async function getCategories() {
   return rows;
 }
 
-async function getItemsByCategory(categoryId, { onlyAvailable = false } = {}) {
-  let sql = `SELECT id, categoryId, name, description, basePrice, image, displayOrder,
-                    (outOfStockDate IS NULL OR outOfStockDate <> ${TODAY}) AS available
-             FROM items WHERE categoryId = :categoryId AND active = TRUE`;
-  if (onlyAvailable) sql += ` AND (outOfStockDate IS NULL OR outOfStockDate <> ${TODAY})`;
-  sql += ' ORDER BY displayOrder, name';
-  const [items] = await pool.query(sql, { categoryId });
-  if (items.length === 0) return items;
-
-  const itemIds = items.map((i) => i.id);
-  const [variants] = await pool.query(
-    `SELECT id, itemId, name, priceModifier FROM item_variants
-     WHERE itemId IN (:itemIds) AND active = TRUE ORDER BY displayOrder`,
-    { itemIds }
+// Reads dishes with their sizes and options as one question to the database,
+// because every guest's phone loads the whole menu and each question is a round
+// trip. Categories come back too, for the callers that want the full menu.
+async function loadMenu({ categoryId = null, onlyAvailable = false } = {}) {
+  const [[menu]] = await pool.query(
+    `SELECT
+       (SELECT json_agg(c) FROM (
+          SELECT id, name, displayOrder FROM categories
+          WHERE active = TRUE ORDER BY displayOrder, name) c) AS categories,
+       (SELECT json_agg(i) FROM (
+          SELECT id, categoryId, name, description, basePrice, image, displayOrder,
+                 (outOfStockDate IS NULL OR outOfStockDate <> ${TODAY}) AS available
+          FROM items
+          WHERE active = TRUE AND (:categoryId::int IS NULL OR categoryId = :categoryId::int)
+          ORDER BY displayOrder, name) i) AS items,
+       (SELECT json_agg(v) FROM (
+          SELECT id, itemId, name, priceModifier FROM item_variants
+          WHERE active = TRUE ORDER BY displayOrder) v) AS variants,
+       (SELECT json_agg(m) FROM (
+          SELECT id, itemId, name, type, priceModifier FROM item_modifiers
+          WHERE active = TRUE ORDER BY displayOrder) m) AS modifiers,
+       (SELECT json_agg(o) FROM (
+          SELECT id, modifierId, name, priceModifier FROM modifier_options
+          ORDER BY displayOrder) o) AS options`,
+    { categoryId }
   );
-  const [modifiers] = await pool.query(
-    `SELECT id, itemId, name, type, priceModifier FROM item_modifiers
-     WHERE itemId IN (:itemIds) AND active = TRUE ORDER BY displayOrder`,
-    { itemIds }
-  );
-  const modifierIds = modifiers.map((m) => m.id);
-  let options = [];
-  if (modifierIds.length > 0) {
-    const [optRows] = await pool.query(
-      `SELECT id, modifierId, name, priceModifier FROM modifier_options
-       WHERE modifierId IN (:modifierIds) ORDER BY displayOrder`,
-      { modifierIds }
-    );
-    options = optRows;
-  }
-
-  return items.map((item) => ({
-    ...item,
-    available: !!item.available,
-    variants: variants.filter((v) => v.itemId === item.id),
-    modifiers: modifiers
-      .filter((m) => m.itemId === item.id)
-      .map((m) => ({ ...m, options: options.filter((o) => o.modifierId === m.id) })),
-  }));
+  const [variants, modifiers, options] = [menu.variants, menu.modifiers, menu.options].map((r) => r || []);
+  const items = (menu.items || [])
+    .filter((item) => item.available || !onlyAvailable)
+    .map((item) => ({
+      ...item,
+      variants: variants.filter((v) => v.itemId === item.id),
+      modifiers: modifiers
+        .filter((m) => m.itemId === item.id)
+        .map((m) => ({ ...m, options: options.filter((o) => o.modifierId === m.id) })),
+    }));
+  return { categories: menu.categories || [], items };
 }
 
-async function getItemById(itemId, conn = pool) {
+async function getItemsByCategory(categoryId, { onlyAvailable = false } = {}) {
+  return (await loadMenu({ categoryId, onlyAvailable })).items;
+}
+
+async function getFullMenu(options) {
+  const { categories, items } = await loadMenu(options);
+  return categories.map((c) => ({ ...c, items: items.filter((i) => i.categoryId === c.id) }));
+}
+
+async function getItemsByIds(itemIds, conn = pool) {
   const [rows] = await conn.query(
-    `SELECT i.id, i.name, i.basePrice, i.gstApplicable,
+    `SELECT i.id, i.name, i.basePrice,
             (i.active AND c.active
              AND (i.outOfStockDate IS NULL OR i.outOfStockDate <> ${TODAY})) AS available,
             EXISTS (SELECT 1 FROM item_variants v WHERE v.itemId = i.id AND v.active) AS hasVariants
      FROM items i JOIN categories c ON c.id = i.categoryId
-     WHERE i.id = :itemId`,
-    { itemId }
-  );
-  return rows[0] || null;
-}
-
-// Every option a guest can pick for a dish, with the group it belongs to.
-async function getOptionsForItem(itemId, conn = pool) {
-  const [rows] = await conn.query(
-    `SELECT o.name, o.priceModifier, m.id AS modifierId, m.name AS groupName, m.type
-     FROM item_modifiers m JOIN modifier_options o ON o.modifierId = m.id
-     WHERE m.itemId = :itemId AND m.active = TRUE
-     ORDER BY m.displayOrder, o.displayOrder`,
-    { itemId }
+     WHERE i.id IN (:itemIds)`,
+    { itemIds }
   );
   return rows;
 }
 
-async function getVariantById(variantId, conn = pool) {
-  if (!variantId) return null;
+// Every option a guest can pick for these dishes, with the group it belongs to.
+async function getOptionsForItems(itemIds, conn = pool) {
+  if (itemIds.length === 0) return [];
   const [rows] = await conn.query(
-    'SELECT id, itemId, name, priceModifier FROM item_variants WHERE id = :variantId AND active = TRUE',
-    { variantId }
+    `SELECT o.name, o.priceModifier, m.itemId, m.id AS modifierId, m.name AS groupName, m.type
+     FROM item_modifiers m JOIN modifier_options o ON o.modifierId = m.id
+     WHERE m.itemId IN (:itemIds) AND m.active = TRUE
+     ORDER BY m.displayOrder, o.displayOrder`,
+    { itemIds }
   );
-  return rows[0] || null;
+  return rows;
+}
+
+async function getVariantsByIds(variantIds, conn = pool) {
+  if (variantIds.length === 0) return [];
+  const [rows] = await conn.query(
+    'SELECT id, itemId, name, priceModifier FROM item_variants WHERE id IN (:variantIds) AND active = TRUE',
+    { variantIds }
+  );
+  return rows;
 }
 
 // available=false marks the item out of stock for today only — the flag clears itself
@@ -100,22 +108,14 @@ async function setItemAvailability(itemId, available) {
 
 // Full menu for the admin "Today's Menu" screen — every active item, every category, unfiltered.
 async function getFullMenuForAdmin() {
-  const categories = await getCategories();
-  const itemsByCategory = await Promise.all(
-    categories.map((c) => getItemsByCategory(c.id))
-  );
-  return categories.map((c, i) => ({ ...c, items: itemsByCategory[i] }));
+  return getFullMenu();
 }
 
 // Full menu for the customer ordering screen — same shape, but only items
 // available right now, so a single fetch can drive both tab browsing and a
 // search that spans every category at once (no per-tab round trip).
 async function getFullMenuForCustomer() {
-  const categories = await getCategories();
-  const itemsByCategory = await Promise.all(
-    categories.map((c) => getItemsByCategory(c.id, { onlyAvailable: true }))
-  );
-  return categories.map((c, i) => ({ ...c, items: itemsByCategory[i] }));
+  return getFullMenu({ onlyAvailable: true });
 }
 
 async function createCategory({ name, displayOrder }) {
@@ -202,9 +202,9 @@ async function updateItem(id, { name, description, basePrice, displayOrder, acti
 module.exports = {
   getCategories,
   getItemsByCategory,
-  getItemById,
-  getVariantById,
-  getOptionsForItem,
+  getItemsByIds,
+  getVariantsByIds,
+  getOptionsForItems,
   setItemAvailability,
   getFullMenuForAdmin,
   getFullMenuForCustomer,

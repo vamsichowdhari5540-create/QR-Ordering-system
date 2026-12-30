@@ -160,6 +160,34 @@ for (const [name, answer, expected] of [
   });
 }
 
+test('a test alert that fails the first time is tried again', async () => {
+  let tries = 0;
+  telegram = async () => {
+    tries += 1;
+    if (tries === 1) throw new TypeError('fetch failed');
+    return { ok: true, status: 200 };
+  };
+  assert.equal(await alertsWith({}).sendTest(), null);
+  assert.equal(sent.length, 2);
+});
+
+test('a slow answer from Telegram is waited for', async () => {
+  const limits = [];
+  const realTimeout = AbortSignal.timeout;
+  AbortSignal.timeout = (ms) => {
+    limits.push(ms);
+    return realTimeout.call(AbortSignal, ms);
+  };
+  try {
+    await alertsWith({}).sendTest();
+    await alertsWith({}).crashed(new Error('x'));
+  } finally {
+    AbortSignal.timeout = realTimeout;
+  }
+  assert.ok(limits[0] >= 15000);
+  assert.ok(limits[1] <= 5000, 'a crash must not hold up the restart');
+});
+
 test('a test alert without the settings says which are missing', async () => {
   const problem = await createAlerts({ token: '', chatId: '1' }).sendTest();
   assert.match(problem, /TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID/);

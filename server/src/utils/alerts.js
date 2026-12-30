@@ -6,7 +6,8 @@
 const { APP_NAME, restaurant } = require('../config/restaurant');
 
 const WINDOW_MS = 15 * 60 * 1000; // repeats within this time become one summary
-const SEND_TIMEOUT_MS = 5000;
+const SEND_TIMEOUT_MS = 15000; // Telegram can take over 5 seconds to answer Render
+const CRASH_TIMEOUT_MS = 5000; // the restart waits for this one
 const SENDER = restaurant.name === APP_NAME ? APP_NAME : `${APP_NAME} · ${restaurant.name}`;
 
 // What the common failures mean to the restaurant.
@@ -60,13 +61,13 @@ function describe(err, action) {
 function createAlerts({ token, chatId, windowMs = WINDOW_MS, retryMs = 2000 }) {
   const recent = new Map(); // key -> repeats since the last message
 
-  async function attempt(text) {
+  async function attempt(text, timeoutMs = SEND_TIMEOUT_MS) {
     try {
       const res = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ chat_id: chatId, text }),
-        signal: AbortSignal.timeout(SEND_TIMEOUT_MS),
+        signal: AbortSignal.timeout(timeoutMs),
       });
       return res.ok ? null : `status ${res.status}`;
     } catch (err) {
@@ -74,11 +75,13 @@ function createAlerts({ token, chatId, windowMs = WINDOW_MS, retryMs = 2000 }) {
     }
   }
 
-  async function send(text) {
-    if (!(await attempt(text))) return;
+  // Tries twice. Returns what went wrong, or null once it is delivered.
+  async function deliver(text) {
+    if (!(await attempt(text))) return null;
     await new Promise((resolve) => setTimeout(resolve, retryMs));
     const problem = await attempt(text);
     if (problem) console.error('Telegram alert not delivered:', problem);
+    return problem;
   }
 
   function startWindow(key, title) {
@@ -89,7 +92,7 @@ function createAlerts({ token, chatId, windowMs = WINDOW_MS, retryMs = 2000 }) {
       if (repeats === 0) return;
       startWindow(key, title);
       const times = repeats === 1 ? 'once more' : `${repeats} more times`;
-      send(`⚠️ ${SENDER}\n${title}\nThis happened ${times} in the last ${Math.round(windowMs / 60000)} minutes.`);
+      deliver(`⚠️ ${SENDER}\n${title}\nThis happened ${times} in the last ${Math.round(windowMs / 60000)} minutes.`);
     }, windowMs).unref();
   }
 
@@ -102,14 +105,14 @@ function createAlerts({ token, chatId, windowMs = WINDOW_MS, retryMs = 2000 }) {
       return;
     }
     startWindow(key, title);
-    await send(`🔴 ${SENDER}\n${title}\n\n${detail}\n\nThe full error is in Render's logs.`);
+    await deliver(`🔴 ${SENDER}\n${title}\n\n${detail}\n\nThe full error is in Render's logs.`);
   }
 
   // A crash has to be sent before the process ends.
   async function crashed(err) {
     if (!token || !chatId) return;
     const { detail } = describe(err, 'The server crashed');
-    await attempt(`🔴 ${SENDER}\nThe server stopped because of an error. Render should restart it.\n\n${detail}`);
+    await attempt(`🔴 ${SENDER}\nThe server stopped because of an error. Render should restart it.\n\n${detail}`, CRASH_TIMEOUT_MS);
   }
 
   // The owner's check that alerts arrive. Returns what to fix, or null if sent.
@@ -117,9 +120,8 @@ function createAlerts({ token, chatId, windowMs = WINDOW_MS, retryMs = 2000 }) {
     if (!token || !chatId) {
       return 'Alerts are off. Add TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID in Render.';
     }
-    const problem = await attempt(`✅ ${SENDER}\nThis is a test. Problem alerts from the app will reach this chat.`);
+    const problem = await deliver(`✅ ${SENDER}\nThis is a test. Problem alerts from the app will reach this chat.`);
     if (!problem) return null;
-    console.error('Telegram test alert not delivered:', problem);
     return TEST_PROBLEMS[problem] || "The app couldn't reach Telegram. Try again in a minute.";
   }
 
